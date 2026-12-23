@@ -1,6 +1,7 @@
 ---
 import MainLayout from "../layouts/MainLayout.astro";
 import AetherDrift from "../components/AetherDrift.astro";
+import SolarSystem from "../components/SolarSystem.astro";
 import SectionHeading from "../components/SectionHeading.astro";
 import SocialIcon from "../components/SocialIcon.astro";
 import ResumeSection from "../components/ResumeSection.astro";
@@ -15,6 +16,10 @@ import { fillLocation, pageCopy } from "../data/pages";
 import { ArrowRight, ArrowUpRight, Copy, MapPin } from "@lucide/astro";
 
 const home = pageCopy.home;
+
+// Hero visual switch: "solar" shows the interactive Solar System. "aether" brings
+// back the Aether Drift mini game, which stays in src/components/AetherDrift.astro.
+const heroVisual: "solar" | "aether" = "solar";
 
 const marqueeItems = [
   ...skillGroups.flatMap((group) => group.items),
@@ -96,7 +101,7 @@ const marqueeItems = [
       </div>
     </div>
 
-    <!-- Hero terminal -->
+    <!-- Hero visual + terminal -->
     <div class="reveal relative min-w-0" style="transition-delay: 120ms">
       <div
         class="absolute -inset-5 rounded-[2.5rem] bg-linear-to-br from-mint/20 via-transparent to-violet/20 blur-3xl"
@@ -105,7 +110,7 @@ const marqueeItems = [
       </div>
 
       <div class="relative space-y-4 rounded-3xl border border-white/10 bg-[#080d17]/85 p-4 shadow-[0_40px_90px_-50px_rgba(0,0,0,1)] backdrop-blur">
-        <AetherDrift />
+        {heroVisual === "aether" ? <AetherDrift /> : <SolarSystem />}
         <Terminal compact />
       </div>
     </div>

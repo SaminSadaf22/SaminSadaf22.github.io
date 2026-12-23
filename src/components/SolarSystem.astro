@@ -1,0 +1,1039 @@
+---
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={["solar", className]} data-solar>
+  <div class="solar-stage">
+    <canvas
+      data-canvas
+      role="img"
+      aria-label="Interactive map of the Solar System. Click the Sun, a planet, or a moon to read its details."
+    ></canvas>
+
+    <div class="solar-hud" aria-hidden="true">
+      <span class="solar-live">
+        <span class="solar-pulse"></span>
+        <span data-status>Heliocentric · live</span>
+      </span>
+      <button type="button" class="solar-toggle" data-toggle aria-label="Pause orbit motion">
+        Pause
+      </button>
+    </div>
+
+    <p class="solar-hint" data-hint aria-hidden="true">Click a planet or moon</p>
+  </div>
+
+  <div class="solar-panel" aria-live="polite">
+    <div class="solar-head">
+      <span class="solar-swatch" data-swatch aria-hidden="true"></span>
+      <div class="solar-id">
+        <p class="solar-name" data-name>Sun</p>
+        <p class="solar-kind" data-kind>Star · center of the system</p>
+      </div>
+      <div class="solar-nav">
+        <button type="button" data-prev aria-label="Previous body" aria-hidden="true">‹</button>
+        <button type="button" data-next aria-label="Next body" aria-hidden="true">›</button>
+      </div>
+    </div>
+
+    <dl class="solar-stats">
+      {
+        [0, 1, 2, 3].map((slot) => (
+          <div>
+            <dt data-label={slot}></dt>
+            <dd data-value={slot}></dd>
+          </div>
+        ))
+      }
+    </dl>
+
+    <p class="solar-fact" data-fact></p>
+  </div>
+</div>
+
+<style>
+  .solar {
+    position: relative;
+  }
+
+  .solar-stage {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.07);
+    border-radius: 1rem;
+    background: #050812;
+  }
+
+  .solar canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 13 / 8;
+    touch-action: manipulation;
+  }
+
+  .solar-hud {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+    pointer-events: none;
+  }
+
+  .solar-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .solar-pulse {
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: var(--color-mint);
+    box-shadow: 0 0 8px rgb(94 234 212 / 0.8);
+    animation: solar-pulse 2.4s ease-in-out infinite;
+  }
+
+  .solar.is-paused .solar-pulse {
+    animation: none;
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  .solar-toggle {
+    pointer-events: auto;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(5 8 18 / 0.72);
+    color: #94a3b8;
+    border-radius: 0.375rem;
+    padding: 0.15rem 0.45rem;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .solar-toggle:hover {
+    color: var(--color-mint);
+    border-color: rgb(94 234 212 / 0.4);
+  }
+
+  .solar-hint {
+    position: absolute;
+    left: 0.8rem;
+    bottom: 0.65rem;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgb(99 116 140 / 0.8);
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+  }
+
+  .solar-hint.is-hidden {
+    opacity: 0;
+  }
+
+  .solar-panel {
+    margin-top: 0.75rem;
+    padding: 0.8rem 1rem 0.9rem;
+    border: 1px solid rgb(255 255 255 / 0.06);
+    border-radius: 1rem;
+    background: rgb(255 255 255 / 0.02);
+  }
+
+  .solar-head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .solar-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--color-mint);
+    box-shadow: 0 0 12px rgb(94 234 212 / 0.7);
+  }
+
+  .solar-id {
+    min-width: 0;
+  }
+
+  .solar-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+
+  .solar-kind {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  .solar-nav {
+    margin-left: auto;
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .solar-nav button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid rgb(255 255 255 / 0.1);
+    border-radius: 0.375rem;
+    background: rgb(255 255 255 / 0.02);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    transition:
+      color 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .solar-nav button:hover {
+    color: var(--color-mint);
+    border-color: rgb(94 234 212 / 0.4);
+  }
+
+  .solar-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.5rem 0.6rem;
+    margin: 0.7rem 0 0;
+    padding-top: 0.7rem;
+    border-top: 1px solid rgb(255 255 255 / 0.06);
+  }
+
+  .solar-stats dt {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  .solar-stats dd {
+    margin: 2px 0 0;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  .solar-fact {
+    margin: 0.6rem 0 0;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--color-muted);
+  }
+
+  @keyframes solar-pulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.8);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .solar-pulse {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  const TAU = Math.PI * 2;
+  const FLAT = 0.66;
+  const ORBIT_SECONDS = 30;
+
+  const SUN = {
+    id: "sun",
+    name: "Sun",
+    kind: "Star · center of the system",
+    color: "#fbbf24",
+    stats: [
+      ["From Earth", "149.6M km"],
+      ["Diameter", "1.39M km"],
+      ["Surface", "5,505 °C"],
+      ["Age", "4.6B years"],
+    ],
+    fact: "The Sun holds 99.86% of the Solar System's mass. Its light takes about 8 minutes to reach Earth.",
+  };
+
+  const PLANETS = [
+    {
+      id: "mercury",
+      name: "Mercury",
+      kind: "Terrestrial planet · 1st from the Sun",
+      color: "#b9b1a7",
+      orbit: 0.22,
+      baseR: 3.0,
+      period: 0.2408,
+      start: 0.6,
+      stats: [
+        ["From Sun", "57.9M km"],
+        ["Diameter", "4,879 km"],
+        ["Year", "88 days"],
+        ["Moons", "0"],
+      ],
+      fact: "Smallest planet and the fastest orbit. Temperatures swing from −180 °C at night to 430 °C by day.",
+      moons: [],
+    },
+    {
+      id: "venus",
+      name: "Venus",
+      kind: "Terrestrial planet · 2nd from the Sun",
+      color: "#e8c98a",
+      orbit: 0.31,
+      baseR: 4.3,
+      period: 0.6152,
+      start: 2.3,
+      stats: [
+        ["From Sun", "108.2M km"],
+        ["Diameter", "12,104 km"],
+        ["Year", "225 days"],
+        ["Moons", "0"],
+      ],
+      fact: "The hottest planet at about 465 °C. Its thick CO₂ atmosphere traps heat, and it spins backwards.",
+      moons: [],
+    },
+    {
+      id: "earth",
+      name: "Earth",
+      kind: "Terrestrial planet · 3rd from the Sun",
+      color: "#4f9df7",
+      orbit: 0.4,
+      baseR: 4.7,
+      period: 1,
+      start: 4.9,
+      stats: [
+        ["From Sun", "149.6M km"],
+        ["Diameter", "12,742 km"],
+        ["Year", "365.25 days"],
+        ["Moons", "1"],
+      ],
+      fact: "The only planet known to host life. About 71% of its surface is covered by liquid water.",
+      moons: [
+        {
+          id: "moon",
+          name: "Moon",
+          kind: "Natural satellite · orbits Earth",
+          color: "#cbd5e1",
+          baseDist: 11,
+          baseR: 1.9,
+          speed: 0.785,
+          start: 1.1,
+          stats: [
+            ["From Earth", "384,400 km"],
+            ["Diameter", "3,475 km"],
+            ["Orbit", "27.3 days"],
+            ["Gravity", "1/6 g"],
+          ],
+          fact: "Tidally locked to Earth, so the same side always faces us. It drifts away slowly, about 3.8 cm per year.",
+        },
+      ],
+    },
+    {
+      id: "mars",
+      name: "Mars",
+      kind: "Terrestrial planet · 4th from the Sun",
+      color: "#e07a5f",
+      orbit: 0.49,
+      baseR: 3.7,
+      period: 1.881,
+      start: 1.4,
+      stats: [
+        ["From Sun", "227.9M km"],
+        ["Diameter", "6,779 km"],
+        ["Year", "687 days"],
+        ["Moons", "2"],
+      ],
+      fact: "Home to Olympus Mons, the tallest volcano in the Solar System, about 22 km high.",
+      moons: [],
+    },
+    {
+      id: "jupiter",
+      name: "Jupiter",
+      kind: "Gas giant · 5th from the Sun",
+      color: "#d9a066",
+      orbit: 0.64,
+      baseR: 10.5,
+      period: 11.86,
+      start: 3.5,
+      stats: [
+        ["From Sun", "778.5M km"],
+        ["Diameter", "139,820 km"],
+        ["Year", "11.86 years"],
+        ["Moons", "95 known"],
+      ],
+      fact: "The largest planet: more than twice as massive as all other planets combined. Its Great Red Spot is a storm wider than Earth.",
+      moons: [
+        {
+          id: "io",
+          name: "Io",
+          kind: "Moon of Jupiter · volcanic",
+          color: "#f2d16b",
+          baseDist: 17,
+          baseR: 1.6,
+          speed: 1.745,
+          start: 0.4,
+          stats: [
+            ["From Jupiter", "421,700 km"],
+            ["Diameter", "3,643 km"],
+            ["Orbit", "1.77 days"],
+            ["Volcanoes", "400+ active"],
+          ],
+          fact: "The most volcanically active body in the Solar System. Jupiter's gravity stretches it and keeps its interior molten.",
+        },
+        {
+          id: "europa",
+          name: "Europa",
+          kind: "Moon of Jupiter · icy ocean world",
+          color: "#d8cfc4",
+          baseDist: 21,
+          baseR: 1.7,
+          speed: 1.142,
+          start: 2.6,
+          stats: [
+            ["From Jupiter", "671,000 km"],
+            ["Diameter", "3,122 km"],
+            ["Orbit", "3.55 days"],
+            ["Surface", "Water ice"],
+          ],
+          fact: "A global ocean of liquid water is thought to hide under its ice shell. It is a top target in the search for life.",
+        },
+        {
+          id: "ganymede",
+          name: "Ganymede",
+          kind: "Moon of Jupiter · largest moon",
+          color: "#a89f91",
+          baseDist: 26,
+          baseR: 1.9,
+          speed: 0.739,
+          start: 4.4,
+          stats: [
+            ["From Jupiter", "1.07M km"],
+            ["Diameter", "5,268 km"],
+            ["Orbit", "7.15 days"],
+            ["Rank", "Largest moon"],
+          ],
+          fact: "The largest moon in the Solar System. It is bigger than the planet Mercury and has its own magnetic field.",
+        },
+        {
+          id: "callisto",
+          name: "Callisto",
+          kind: "Moon of Jupiter · cratered",
+          color: "#7d7468",
+          baseDist: 31,
+          baseR: 1.7,
+          speed: 0.483,
+          start: 5.8,
+          stats: [
+            ["From Jupiter", "1.88M km"],
+            ["Diameter", "4,821 km"],
+            ["Orbit", "16.69 days"],
+            ["Surface", "Ancient ice"],
+          ],
+          fact: "One of the most heavily cratered objects known. Its old surface has barely changed in billions of years.",
+        },
+      ],
+    },
+    {
+      id: "saturn",
+      name: "Saturn",
+      kind: "Gas giant · 6th from the Sun",
+      color: "#e3c48d",
+      orbit: 0.77,
+      baseR: 8.8,
+      period: 29.46,
+      start: 0.1,
+      stats: [
+        ["From Sun", "1.43B km"],
+        ["Diameter", "116,460 km"],
+        ["Year", "29.4 years"],
+        ["Moons", "146 known"],
+      ],
+      fact: "Its rings are made mostly of ice and rock, yet are only about 10 to 100 metres thick. Saturn is less dense than water.",
+      moons: [
+        {
+          id: "titan",
+          name: "Titan",
+          kind: "Moon of Saturn · thick atmosphere",
+          color: "#e0b36a",
+          baseDist: 21,
+          baseR: 1.9,
+          speed: 0.571,
+          start: 3.1,
+          stats: [
+            ["From Saturn", "1.22M km"],
+            ["Diameter", "5,150 km"],
+            ["Orbit", "15.95 days"],
+            ["Rank", "2nd largest moon"],
+          ],
+          fact: "The only moon with a thick atmosphere. It rains methane and has lakes of liquid methane and ethane.",
+        },
+      ],
+    },
+    {
+      id: "uranus",
+      name: "Uranus",
+      kind: "Ice giant · 7th from the Sun",
+      color: "#8fd6e0",
+      orbit: 0.89,
+      baseR: 6.4,
+      period: 84.01,
+      start: 4.3,
+      stats: [
+        ["From Sun", "2.87B km"],
+        ["Diameter", "50,724 km"],
+        ["Year", "84 years"],
+        ["Moons", "28 known"],
+      ],
+      fact: "It rotates on its side, tilted about 98°. That gives each pole roughly 42 years of sunlight and 42 years of night.",
+      moons: [],
+    },
+    {
+      id: "neptune",
+      name: "Neptune",
+      kind: "Ice giant · 8th from the Sun",
+      color: "#5b7ff0",
+      orbit: 1.0,
+      baseR: 6.2,
+      period: 164.8,
+      start: 2.9,
+      stats: [
+        ["From Sun", "4.50B km"],
+        ["Diameter", "49,244 km"],
+        ["Year", "164.8 years"],
+        ["Moons", "16 known"],
+      ],
+      fact: "The windiest planet, with speeds above 2,000 km/h. It was found by maths before it was seen by a telescope.",
+      moons: [],
+    },
+  ];
+
+  for (const planet of PLANETS) {
+    planet.speed = (TAU / ORBIT_SECONDS) * Math.sqrt(1 / planet.period);
+    for (const moon of planet.moons) {
+      moon.parent = planet;
+    }
+  }
+
+  const ORDER = [SUN, ...PLANETS.flatMap((planet) => [planet, ...planet.moons])];
+
+  const tone = (hex, amount) => {
+    const n = parseInt(hex.slice(1), 16);
+    const channel = (value) =>
+      Math.round(amount >= 0 ? value + (255 - value) * amount : value * (1 + amount));
+    return `rgb(${channel((n >> 16) & 255)},${channel((n >> 8) & 255)},${channel(n & 255)})`;
+  };
+
+  const initSolar = (root) => {
+    const canvas = root.querySelector("[data-canvas]");
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+
+    const nameEl = root.querySelector("[data-name]");
+    const kindEl = root.querySelector("[data-kind]");
+    const factEl = root.querySelector("[data-fact]");
+    const swatchEl = root.querySelector("[data-swatch]");
+    const statusEl = root.querySelector("[data-status]");
+    const hintEl = root.querySelector("[data-hint]");
+    const toggleEl = root.querySelector("[data-toggle]");
+    const prevEl = root.querySelector("[data-prev]");
+    const nextEl = root.querySelector("[data-next]");
+    const labels = [...root.querySelectorAll("[data-label]")];
+    const values = [...root.querySelectorAll("[data-value]")];
+
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    let W = 0;
+    let H = 0;
+    let cx = 0;
+    let cy = 0;
+    let maxOrbit = 0;
+    let sunR = 0;
+    let t = 0;
+    let raf = null;
+    let last = 0;
+    let visible = true;
+    let paused = reduceMotion.matches;
+    let selected = SUN;
+    let hovered = null;
+
+    let stars = [];
+    let bgGrad = null;
+    let sunGrad = null;
+    let sunGlow = null;
+    let nebulaMint = null;
+    let nebulaViolet = null;
+
+    const running = () => visible && !paused && !document.hidden;
+
+    const makeShade = (r) => {
+      const g = ctx.createLinearGradient(-r * 0.7, -r * 0.8, r * 0.7, r * 0.8);
+      g.addColorStop(0, "rgba(255,255,255,0.3)");
+      g.addColorStop(0.45, "rgba(255,255,255,0)");
+      g.addColorStop(1, "rgba(0,0,0,0.55)");
+      return g;
+    };
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      W = Math.max(220, Math.round(rect.width));
+      H = Math.max(140, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      cx = W / 2;
+      cy = H / 2;
+      maxOrbit = Math.min(W * 0.44, (H * 0.4) / FLAT);
+      const rs = Math.max(0.8, maxOrbit / 200);
+
+      sunR = maxOrbit * 0.105;
+      SUN.r = sunR;
+      SUN.x = cx;
+      SUN.y = cy;
+
+      sunGrad = ctx.createRadialGradient(-sunR * 0.18, -sunR * 0.18, sunR * 0.05, 0, 0, sunR);
+      sunGrad.addColorStop(0, "#fffdf2");
+      sunGrad.addColorStop(0.45, "#fde68a");
+      sunGrad.addColorStop(1, "#fb923c");
+
+      sunGlow = ctx.createRadialGradient(0, 0, sunR * 0.5, 0, 0, sunR * 4.6);
+      sunGlow.addColorStop(0, "rgba(251,191,36,0.32)");
+      sunGlow.addColorStop(0.35, "rgba(251,146,60,0.1)");
+      sunGlow.addColorStop(1, "rgba(251,146,60,0)");
+
+      bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.78);
+      bgGrad.addColorStop(0, "#0b1628");
+      bgGrad.addColorStop(0.55, "#070d19");
+      bgGrad.addColorStop(1, "#04070f");
+
+      nebulaMint = ctx.createRadialGradient(W * 0.08, H * 0.92, 0, W * 0.08, H * 0.92, W * 0.55);
+      nebulaMint.addColorStop(0, "rgba(45,212,191,0.1)");
+      nebulaMint.addColorStop(1, "rgba(45,212,191,0)");
+
+      nebulaViolet = ctx.createRadialGradient(W * 0.92, H * 0.1, 0, W * 0.92, H * 0.1, W * 0.6);
+      nebulaViolet.addColorStop(0, "rgba(124,58,237,0.14)");
+      nebulaViolet.addColorStop(1, "rgba(124,58,237,0)");
+
+      for (const planet of PLANETS) {
+        planet.orbitR = planet.orbit * maxOrbit;
+        planet.r = planet.baseR * rs;
+        planet.shade = makeShade(planet.r);
+        for (const moon of planet.moons) {
+          moon.dist = moon.baseDist * rs;
+          moon.r = Math.max(1.3, moon.baseR * rs);
+          moon.dark = tone(moon.color, -0.45);
+        }
+      }
+
+      const count = Math.round(Math.max(50, Math.min(140, (W * H) / 2400)));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        s: Math.random() < 0.16 ? 2 : 1,
+        a: 0.25 + Math.random() * 0.65,
+        phase: Math.random() * TAU,
+        color: Math.random() < 0.14 ? "#bae6fd" : Math.random() < 0.22 ? "#99f6e4" : "#ffffff",
+      }));
+    };
+
+    const layout = (time) => {
+      SUN.x = cx;
+      SUN.y = cy;
+      for (const planet of PLANETS) {
+        const angle = planet.start + time * planet.speed;
+        planet.x = cx + Math.cos(angle) * planet.orbitR;
+        planet.y = cy + Math.sin(angle) * planet.orbitR * FLAT;
+        for (const moon of planet.moons) {
+          const moonAngle = moon.start + time * moon.speed;
+          moon.x = planet.x + Math.cos(moonAngle) * moon.dist;
+          moon.y = planet.y + Math.sin(moonAngle) * moon.dist * FLAT;
+        }
+      }
+    };
+
+    const drawSphere = (body) => {
+      const r = body.r;
+      ctx.save();
+      ctx.translate(body.x, body.y);
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = body.color;
+      ctx.fill();
+
+      if (body.id === "jupiter" || body.id === "earth" || body.id === "mars") {
+        ctx.save();
+        ctx.clip();
+        if (body.id === "jupiter") {
+          ctx.fillStyle = "rgba(120,72,42,0.45)";
+          ctx.fillRect(-r, -r * 0.52, r * 2, r * 0.26);
+          ctx.fillRect(-r, r * 0.02, r * 2, r * 0.24);
+          ctx.fillStyle = "rgba(255,240,214,0.4)";
+          ctx.fillRect(-r, -r * 0.2, r * 2, r * 0.18);
+          ctx.beginPath();
+          ctx.ellipse(r * 0.32, r * 0.42, r * 0.26, r * 0.16, 0, 0, TAU);
+          ctx.fillStyle = "rgba(190,78,52,0.75)";
+          ctx.fill();
+        } else if (body.id === "earth") {
+          ctx.fillStyle = "rgba(74,222,128,0.7)";
+          ctx.beginPath();
+          ctx.ellipse(-r * 0.28, -r * 0.12, r * 0.44, r * 0.32, -0.4, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(r * 0.34, r * 0.36, r * 0.34, r * 0.26, 0.5, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.75)";
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.86, r * 0.42, r * 0.2, 0, 0, TAU);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "rgba(255,255,255,0.75)";
+          ctx.beginPath();
+          ctx.ellipse(0, -r * 0.82, r * 0.42, r * 0.2, 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = "rgba(120,52,34,0.4)";
+          ctx.beginPath();
+          ctx.ellipse(r * 0.2, r * 0.2, r * 0.5, r * 0.28, 0.4, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      ctx.fillStyle = body.shade;
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const drawRings = (planet, part) => {
+      const r = planet.r;
+      const start = part === "back" ? Math.PI : 0;
+      const end = part === "back" ? TAU : Math.PI;
+      ctx.save();
+      ctx.translate(planet.x, planet.y);
+      ctx.rotate(-0.38);
+      for (const [rx, ry, width, alpha] of [
+        [r * 1.42, r * 0.55, r * 0.2, 0.4],
+        [r * 1.72, r * 0.67, r * 0.34, 0.55],
+        [r * 2.0, r * 0.78, r * 0.12, 0.3],
+      ]) {
+        ctx.strokeStyle = `rgba(227,196,141,${alpha})`;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, start, end);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const drawLabel = (body) => {
+      const text = body.name;
+      ctx.font = '600 9px "JetBrains Mono", ui-monospace, monospace';
+      const w = ctx.measureText(text).width + 12;
+      const h = 17;
+      let lx = body.x - w / 2;
+      lx = Math.max(4, Math.min(W - w - 4, lx));
+      let ly = body.y - body.r - h - 8;
+      if (ly < 36) ly = body.y + body.r + 8;
+      if (ly > H - h - 4) ly = body.y - body.r - h - 8;
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(lx, ly, w, h, 5);
+      else ctx.rect(lx, ly, w, h);
+      ctx.fillStyle = "rgba(5,8,18,0.82)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(94,234,212,0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = "#eef2f9";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, lx + w / 2, ly + h / 2 + 0.5);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+    };
+
+    const draw = () => {
+      if (!W || !H) return;
+      const dprNow = Math.min(window.devicePixelRatio || 1, 2);
+      if (Math.abs(canvas.width - W * dprNow) > 1) resize();
+      layout(t);
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = nebulaMint;
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = nebulaViolet;
+      ctx.fillRect(0, 0, W, H);
+
+      for (const star of stars) {
+        ctx.globalAlpha = star.a * (0.55 + 0.45 * Math.sin(t * 1.3 + star.phase));
+        ctx.fillStyle = star.color;
+        ctx.fillRect(star.x, star.y, star.s, star.s);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.lineWidth = 1;
+      for (const planet of PLANETS) {
+        const active =
+          selected === planet || (selected && selected.parent === planet);
+        ctx.strokeStyle = active ? "rgba(94,234,212,0.34)" : "rgba(148,163,184,0.11)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, planet.orbitR, planet.orbitR * FLAT, 0, 0, TAU);
+        ctx.stroke();
+      }
+
+      if (selected && selected.parent) {
+        const parent = selected.parent;
+        ctx.strokeStyle = "rgba(94,234,212,0.32)";
+        ctx.beginPath();
+        ctx.ellipse(parent.x, parent.y, selected.dist, selected.dist * FLAT, 0, 0, TAU);
+        ctx.stroke();
+      }
+
+      // Sun
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = 0.9 + 0.1 * Math.sin(t * 1.4);
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, sunR * 4.6, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, sunR, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+
+      for (const planet of PLANETS) {
+        if (planet.id === "saturn") drawRings(planet, "back");
+        drawSphere(planet);
+        if (planet.id === "saturn") drawRings(planet, "front");
+      }
+
+      for (const planet of PLANETS) {
+        for (const moon of planet.moons) {
+          ctx.save();
+          ctx.translate(moon.x, moon.y);
+          ctx.beginPath();
+          ctx.arc(0, 0, moon.r, 0, TAU);
+          ctx.fillStyle = moon.dark;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(-moon.r * 0.2, -moon.r * 0.2, moon.r * 0.78, 0, TAU);
+          ctx.fillStyle = moon.color;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      const marker = (body, stroke, width) => {
+        const extra = body === SUN ? 8 : 5;
+        const pulse = body === selected ? Math.sin(t * 3) * 1.2 : 0;
+        ctx.beginPath();
+        ctx.arc(body.x, body.y, body.r + extra + pulse, 0, TAU);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      };
+
+      if (hovered && hovered !== selected) marker(hovered, "rgba(255,255,255,0.4)", 1);
+      if (selected) marker(selected, "rgba(94,234,212,0.75)", 1.2);
+
+      if (hovered) drawLabel(hovered);
+      if (selected && selected !== SUN && selected !== hovered) drawLabel(selected);
+    };
+
+    function frame(now) {
+      raf = null;
+      if (!running()) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      t += dt;
+      draw();
+      raf = requestAnimationFrame(frame);
+    }
+
+    function sync() {
+      if (running()) {
+        if (!raf) {
+          last = performance.now();
+          raf = requestAnimationFrame(frame);
+        }
+      } else {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = null;
+        }
+        draw();
+      }
+    }
+
+    const hideHint = () => hintEl?.classList.add("is-hidden");
+
+    function select(body, silent = false) {
+      selected = body;
+      if (nameEl) nameEl.textContent = body.name;
+      if (kindEl) kindEl.textContent = body.kind;
+      if (factEl) factEl.textContent = body.fact;
+      if (swatchEl) {
+        swatchEl.style.backgroundColor = body.color;
+        swatchEl.style.boxShadow = `0 0 12px ${body.color}`;
+      }
+      labels.forEach((el, index) => {
+        el.textContent = body.stats[index]?.[0] ?? "";
+      });
+      values.forEach((el, index) => {
+        el.textContent = body.stats[index]?.[1] ?? "";
+      });
+      if (!silent) hideHint();
+      if (!running()) draw();
+    }
+
+    const hitTest = (px, py) => {
+      if (typeof SUN.x !== "number") layout(t);
+      let best = null;
+      let bestScore = Infinity;
+      const check = (body) => {
+        const d = Math.hypot(px - body.x, py - body.y);
+        const reach = Math.max(body.r + 7, 15);
+        if (d <= reach) {
+          const score = d - body.r;
+          if (score < bestScore) {
+            bestScore = score;
+            best = body;
+          }
+        }
+      };
+      check(SUN);
+      for (const planet of PLANETS) {
+        check(planet);
+        for (const moon of planet.moons) check(moon);
+      }
+      return best;
+    };
+
+    const pointerPos = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return [event.clientX - rect.left, event.clientY - rect.top];
+    };
+
+    canvas.addEventListener("pointermove", (event) => {
+      const [px, py] = pointerPos(event);
+      const next = hitTest(px, py);
+      if (next !== hovered) {
+        hovered = next;
+        canvas.style.cursor = next ? "pointer" : "default";
+        if (!running()) draw();
+      }
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      if (!hovered) return;
+      hovered = null;
+      canvas.style.cursor = "default";
+      if (!running()) draw();
+    });
+
+    canvas.addEventListener("click", (event) => {
+      const [px, py] = pointerPos(event);
+      const body = hitTest(px, py);
+      if (body) select(body);
+    });
+
+    const step = (dir) => {
+      const index = ORDER.indexOf(selected);
+      const next = ORDER[(index + dir + ORDER.length) % ORDER.length];
+      select(next);
+    };
+
+    prevEl?.addEventListener("click", () => step(-1));
+    nextEl?.addEventListener("click", () => step(1));
+
+    const applyToggle = () => {
+      if (toggleEl) {
+        toggleEl.textContent = paused ? "Play" : "Pause";
+        toggleEl.setAttribute("aria-label", paused ? "Play orbit motion" : "Pause orbit motion");
+      }
+      root.classList.toggle("is-paused", paused);
+      if (statusEl) statusEl.textContent = paused ? "Heliocentric · paused" : "Heliocentric · live";
+    };
+
+    toggleEl?.addEventListener("click", () => {
+      paused = !paused;
+      applyToggle();
+      sync();
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visible = entries[0]?.isIntersecting ?? true;
+        sync();
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(root);
+
+    document.addEventListener("visibilitychange", sync);
+    reduceMotion.addEventListener?.("change", (event) => {
+      paused = event.matches;
+      applyToggle();
+      sync();
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      resize();
+      if (!running()) draw();
+    });
+    resizeObserver.observe(canvas);
+
+    resize();
+    select(SUN, true);
+    applyToggle();
+    sync();
+  };
+
+  document.querySelectorAll("[data-solar]").forEach(initSolar);
+</script>
