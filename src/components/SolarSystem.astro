@@ -55,10 +55,17 @@ const { class: className } = Astro.props;
     <p class="solar-fact" data-fact></p>
   </div>
 
-  <div class="solar-preview" data-preview aria-hidden="true">
-    <canvas data-preview-canvas></canvas>
+  <div class="solar-preview" data-preview>
+    <canvas
+      data-preview-canvas
+      tabindex="0"
+      role="img"
+      aria-label="360 degree view of the selected body. Drag or use the arrow keys to rotate it."
+    ></canvas>
     <p class="solar-preview-tag">360° view</p>
+    <p class="solar-preview-hint">Drag to rotate</p>
     <p class="solar-preview-name" data-preview-name>Sun</p>
+    <p class="solar-preview-credit">Textures: Solar System Scope (CC BY 4.0) · NASA / USGS</p>
   </div>
 </div>
 
@@ -296,31 +303,79 @@ const { class: className } = Astro.props;
     display: block;
     width: 100%;
     height: 100%;
+    cursor: grab;
+    touch-action: none;
+    outline: none;
+  }
+
+  .solar-preview.is-dragging canvas {
+    cursor: grabbing;
+  }
+
+  .solar-preview canvas:focus-visible {
+    box-shadow: inset 0 0 0 1px rgb(94 234 212 / 0.55);
+    border-radius: 1rem;
   }
 
   .solar-preview-tag,
-  .solar-preview-name {
+  .solar-preview-name,
+  .solar-preview-hint,
+  .solar-preview-credit {
     position: absolute;
-    left: 0.9rem;
     margin: 0;
+    pointer-events: none;
   }
 
-  .solar-preview-tag {
+  .solar-preview-tag,
+  .solar-preview-hint {
     top: 0.7rem;
     font-family: var(--font-mono);
     font-size: 8.5px;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--color-faint);
   }
 
+  .solar-preview-tag {
+    left: 0.9rem;
+  }
+
+  .solar-preview-hint {
+    right: 0.9rem;
+    font-size: 8px;
+    color: rgb(99 116 140 / 0.85);
+    transition: opacity 0.4s ease;
+  }
+
+  .solar-preview.is-dragging .solar-preview-hint,
+  .solar-preview.is-touched .solar-preview-hint {
+    opacity: 0.4;
+  }
+
   .solar-preview-name {
+    left: 0.9rem;
     bottom: 0.7rem;
     font-family: var(--font-display);
     font-size: 13px;
     font-weight: 500;
     letter-spacing: -0.01em;
     color: var(--color-ink);
+  }
+
+  .solar-preview-credit {
+    right: 0.9rem;
+    bottom: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 7px;
+    letter-spacing: 0.04em;
+    color: rgb(99 116 140 / 0.6);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 420px) {
+    .solar-preview-credit {
+      display: none;
+    }
   }
 
   @media (max-width: 640px) {
@@ -656,6 +711,22 @@ const { class: className } = Astro.props;
     if (planet.id === "mars") ORDER.push(BELT);
   }
 
+  const BODY_BY_ID = { sun: SUN };
+  for (const planet of PLANETS) {
+    BODY_BY_ID[planet.id] = planet;
+    for (const moon of planet.moons) BODY_BY_ID[moon.id] = moon;
+  }
+
+  // Orb 0 follows the selected body. The other orbs follow these bodies so the
+  // page background light moves as the planets orbit.
+  const AMBIENT_TRACK = [
+    null,
+    BODY_BY_ID.earth,
+    BODY_BY_ID.jupiter,
+    BODY_BY_ID.saturn,
+    BODY_BY_ID.sun,
+  ];
+
   const BELT_PALETTE = ["rgb(160,170,186)", "rgb(190,176,152)", "rgb(132,142,160)", "rgb(214,200,176)"];
 
   const tone = (hex, amount) => {
@@ -686,80 +757,176 @@ const { class: className } = Astro.props;
     return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
   };
 
-  // Surface bands for the 360° preview, top to bottom in sphere units.
-  const PREVIEW_BANDS = {
-    jupiter: [
-      [-0.64, 0.2, "rgba(124,80,48,0.5)"],
-      [-0.32, 0.18, "rgba(250,232,200,0.32)"],
-      [0.02, 0.24, "rgba(160,100,60,0.4)"],
-      [0.36, 0.18, "rgba(250,232,200,0.26)"],
-      [0.62, 0.2, "rgba(110,70,44,0.44)"],
-    ],
-    saturn: [
-      [-0.56, 0.26, "rgba(196,158,98,0.38)"],
-      [-0.1, 0.24, "rgba(252,240,214,0.36)"],
-      [0.36, 0.26, "rgba(190,150,92,0.32)"],
-    ],
-    uranus: [
-      [-0.4, 0.28, "rgba(214,244,250,0.2)"],
-      [0.2, 0.3, "rgba(70,140,165,0.2)"],
-    ],
-    neptune: [
-      [-0.36, 0.26, "rgba(190,214,255,0.18)"],
-      [0.28, 0.28, "rgba(32,68,160,0.26)"],
-    ],
-    venus: [
-      [-0.46, 0.3, "rgba(255,238,200,0.28)"],
-      [0.18, 0.34, "rgba(180,140,80,0.22)"],
-    ],
+  // Real texture maps for the 360° preview. Each one is fetched only when its body
+  // is selected, so the page load stays light.
+  const BASE = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
+  const PREVIEW_TEXTURES = {
+    sun: "sun",
+    mercury: "mercury",
+    venus: "venus",
+    earth: "earth",
+    moon: "moon",
+    mars: "mars",
+    jupiter: "jupiter",
+    saturn: "saturn",
+    uranus: "uranus",
+    neptune: "neptune",
+    io: "io",
+    europa: "europa",
+    ganymede: "ganymede",
+    callisto: "callisto",
+    titan: "titan",
   };
 
-  // Deterministic surface patches so each body always rotates the same way.
-  const buildFeatures = (body) => {
-    if (body.features) return body.features;
-    const rnd = seededRandom(hashString(body.id));
-    const kind = body.id;
-    const gas = kind === "jupiter" || kind === "saturn" || kind === "uranus" || kind === "neptune";
-    const count = kind === "sun" ? 8 : gas ? 4 : 7;
-    const features = [];
-    for (let i = 0; i < count; i++) {
-      const lon = rnd() * TAU;
-      const lat = (rnd() - 0.5) * 2.1;
-      const size = (gas ? 0.08 : 0.14) + rnd() * (gas ? 0.1 : 0.2);
-      const light = rnd() < 0.5;
-      let color;
-      if (kind === "earth") color = light ? "rgba(244,250,255,0.85)" : rnd() < 0.45 ? "#3f8f57" : "#2f6f8f";
-      else if (kind === "mars") color = light ? "rgba(243,198,168,0.85)" : "rgba(156,74,48,0.8)";
-      else if (kind === "sun") color = light ? "rgba(255,247,194,0.8)" : "rgba(249,115,22,0.55)";
-      else if (kind === "belt") color = light ? "rgba(236,226,208,0.7)" : "rgba(96,80,62,0.75)";
-      else color = light ? tone(body.color, gas ? 0.32 : 0.3) : tone(body.color, gas ? -0.32 : -0.34);
-      features.push({ lon, lat, size, color });
-    }
-    if (kind === "jupiter") {
-      features.push({ lon: 1.1, lat: 0.36, size: 0.17, color: "rgba(190,78,52,0.85)" });
-    }
-    body.features = features;
-    return features;
+  const PREVIEW_LOOK = {
+    sun: { halo: 0.4 },
+    earth: { atmo: "#6fb7ff", atmoAlpha: 0.5, clouds: true, pitch: 0.16 },
+    venus: { atmo: "#f6e2b0", atmoAlpha: 0.34, pitch: 0.14 },
+    mars: { atmo: "#f0a080", atmoAlpha: 0.18 },
+    jupiter: { atmo: "#e8c89e", atmoAlpha: 0.2 },
+    saturn: { atmo: "#f0dcae", atmoAlpha: 0.2, rings: true, pitch: 0.42 },
+    uranus: { atmo: "#a8eef5", atmoAlpha: 0.28, pitch: 0.26 },
+    neptune: { atmo: "#6f93ff", atmoAlpha: 0.32 },
+    moon: { atmo: "#cbd5e1", atmoAlpha: 0.08 },
+    titan: { atmo: "#e8b064", atmoAlpha: 0.3 },
+    io: { atmo: "#f2d16b", atmoAlpha: 0.14 },
+    europa: { atmo: "#e8e2d8", atmoAlpha: 0.14 },
+    ganymede: { atmo: "#b8ad9c", atmoAlpha: 0.1 },
+    callisto: { atmo: "#8f8576", atmoAlpha: 0.08 },
+    belt: { pitch: 0.2 },
   };
 
-  const drawPreviewRings = (c, px, py, R, part) => {
-    c.save();
-    c.translate(px, py);
-    c.rotate(-0.36);
-    const start = part === "back" ? Math.PI : 0;
-    const end = part === "back" ? TAU : Math.PI;
-    for (const [rx, ry, width, alpha] of [
-      [R * 1.55, R * 0.48, R * 0.14, 0.42],
-      [R * 1.82, R * 0.56, R * 0.2, 0.58],
-      [R * 2.05, R * 0.63, R * 0.08, 0.34],
-    ]) {
-      c.strokeStyle = `rgba(232,204,152,${alpha})`;
-      c.lineWidth = width;
-      c.beginPath();
-      c.ellipse(0, 0, rx, ry, 0, start, end);
-      c.stroke();
+  const PITCH_LIMIT = 1.25;
+  const DRAG_SPEED = 0.0072;
+
+  const textureCache = new Map();
+
+  const loadPixels = (url) =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        const cv = document.createElement("canvas");
+        cv.width = img.naturalWidth;
+        cv.height = img.naturalHeight;
+        const c2 = cv.getContext("2d", { willReadFrequently: true });
+        c2.drawImage(img, 0, 0);
+        resolve(c2.getImageData(0, 0, cv.width, cv.height));
+      };
+      img.onerror = () => reject(new Error(url));
+      img.src = url;
+    });
+
+  // Returns decoded pixels, or null while loading and calls onReady when done.
+  const requestTexture = (name, onReady) => {
+    let rec = textureCache.get(name);
+    if (!rec) {
+      rec = { pixels: null, failed: false, waiting: [] };
+      textureCache.set(name, rec);
+      const done = () => rec.waiting.splice(0).forEach((fn) => fn());
+      loadPixels(`${BASE}/textures/${name}.webp`).then(
+        (pixels) => {
+          rec.pixels = pixels;
+          done();
+        },
+        () => {
+          rec.failed = true;
+          done();
+        }
+      );
     }
-    c.restore();
+    if (rec.pixels) return rec.pixels;
+    if (!rec.failed) rec.waiting.push(onReady);
+    return null;
+  };
+
+  const makeNoise = (seed) => {
+    const rnd = seededRandom(seed);
+    const size = 32;
+    const grid = new Float32Array(size * size);
+    for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+    return (x, y) => {
+      const xi = Math.floor(x);
+      const yi = Math.floor(y);
+      const fx = x - xi;
+      const fy = y - yi;
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      const x0 = ((xi % size) + size) % size;
+      const x1 = (x0 + 1) % size;
+      const y0 = ((yi % size) + size) % size;
+      const y1 = (y0 + 1) % size;
+      const r0 = y0 * size;
+      const r1 = y1 * size;
+      const a = grid[r0 + x0];
+      const b = grid[r0 + x1];
+      const c = grid[r1 + x0];
+      const d = grid[r1 + x1];
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+  };
+
+  const fbm = (noise, x, y, octaves = 4) => {
+    let sum = 0;
+    let amp = 0.5;
+    let norm = 0;
+    for (let o = 0; o < octaves; o++) {
+      sum += noise(x, y) * amp;
+      norm += amp;
+      x *= 2;
+      y *= 2;
+      amp *= 0.5;
+    }
+    return sum / norm;
+  };
+
+  // Fallback map: used only while the real map loads or if it fails.
+  const fallbackMap = (body) => {
+    if (body._fallback) return body._fallback;
+    const w = 96;
+    const h = 48;
+    const data = new Uint8ClampedArray(w * h * 4);
+    const n = parseInt(body.color.slice(1), 16);
+    const br = (n >> 16) & 255;
+    const bg = (n >> 8) & 255;
+    const bb = n & 255;
+    const noise = makeNoise(hashString(body.id));
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const f = fbm(noise, (x / w) * 8, (y / h) * 4, 3);
+        const k = 0.72 + (f - 0.5) * 0.6;
+        const i = (y * w + x) * 4;
+        data[i] = Math.min(255, br * k + 14);
+        data[i + 1] = Math.min(255, bg * k + 14);
+        data[i + 2] = Math.min(255, bb * k + 14);
+        data[i + 3] = 255;
+      }
+    }
+    body._fallback = { data, width: w, height: h };
+    return body._fallback;
+  };
+
+  let rockMap = null;
+  const getRockMap = () => {
+    if (rockMap) return rockMap;
+    const w = 160;
+    const h = 80;
+    const data = new Uint8ClampedArray(w * h * 4);
+    const noise = makeNoise(0x51f15e);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const f = fbm(noise, (x / w) * 10, (y / h) * 5, 5);
+        const crater = Math.pow(Math.abs(f - 0.5) * 2, 2.2);
+        const shade = 0.42 + f * 0.72 - crater * 0.24;
+        const i = (y * w + x) * 4;
+        data[i] = 164 * shade + 20;
+        data[i + 1] = 146 * shade + 16;
+        data[i + 2] = 122 * shade + 14;
+        data[i + 3] = 255;
+      }
+    }
+    rockMap = { data, width: w, height: h };
+    return rockMap;
   };
 
   const initSolar = (root) => {
@@ -781,9 +948,11 @@ const { class: className } = Astro.props;
     const values = [...root.querySelectorAll("[data-value]")];
     const previewCanvas = root.querySelector("[data-preview-canvas]");
     const previewCtx = previewCanvas?.getContext("2d");
+    const previewBox = root.querySelector("[data-preview]");
     const previewNameEl = root.querySelector("[data-preview-name]");
     const ambientEl =
       root.closest("[data-hero-visual]")?.querySelector("[data-solar-ambient]") ?? null;
+    const ambientOrbs = ambientEl ? [...ambientEl.querySelectorAll("[data-amb-orb]")] : [];
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -812,6 +981,16 @@ const { class: className } = Astro.props;
     let PW = 0;
     let PH = 0;
     let ambLast = 0;
+    let ambOffsetX = 0;
+    let ambOffsetY = 0;
+    let ambMeasured = false;
+    let cloudShift = 0;
+    let previewRaf = null;
+    let sampleR = 0;
+    let sampleG = 0;
+    let sampleB = 0;
+    const view = { yaw: 0, pitch: 0, vyaw: 0, vpitch: 0, drag: false, px: 0, py: 0, moveT: 0, drawT: 0 };
+    const prevBuf = { canvas: null, ctx: null, image: null, w: 0, h: 0 };
 
     const running = () => visible && !paused && !document.hidden;
 
@@ -842,20 +1021,49 @@ const { class: className } = Astro.props;
       previewCanvas.width = Math.round(PW * dpr);
       previewCanvas.height = Math.round(PH * dpr);
       previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      prevBuf.w = 0;
+      prevBuf.h = 0;
+      view.drawT = 0;
     };
 
-    // Moves the soft background light behind the card with the selected body.
+    // Maps the orbit canvas onto the ambient layer that sits behind the hero.
+    const measureAmbient = () => {
+      if (!ambientEl || !W) return;
+      const ambRect = ambientEl.getBoundingClientRect();
+      const canRect = canvas.getBoundingClientRect();
+      if (ambRect.width < 1 || ambRect.height < 1) return;
+      ambOffsetX = canRect.left - ambRect.left;
+      ambOffsetY = canRect.top - ambRect.top;
+      ambMeasured = true;
+    };
+
+    const paintOrb = (orb, color, alpha) => {
+      if (orb.dataset.color === color) return;
+      orb.dataset.color = color;
+      orb.style.background = `radial-gradient(circle, ${withAlpha(color, alpha)} 0%, ${withAlpha(
+        color,
+        alpha * 0.42
+      )} 36%, ${withAlpha(color, 0)} 70%)`;
+    };
+
+    // Moves the glow lights behind the card and page with the moving bodies.
     const updateAmbient = (force = false) => {
-      if (!ambientEl) return;
+      if (!ambientEl || !ambientOrbs.length) return;
       const now = performance.now();
-      if (!force && now - ambLast < 110) return;
+      if (!force && now - ambLast < 34) return;
+      if (!ambMeasured) measureAmbient();
       ambLast = now;
-      const reach = maxOrbit || 1;
-      const nx = Math.max(-1, Math.min(1, ((selected.x ?? cx) - cx) / reach));
-      const ny = Math.max(-1, Math.min(1, ((selected.y ?? cy) - cy) / (reach * FLAT)));
-      ambientEl.style.setProperty("--amb-color", selected.color);
-      ambientEl.style.setProperty("--amb-x", `${(nx * 7).toFixed(2)}rem`);
-      ambientEl.style.setProperty("--amb-y", `${(ny * 5).toFixed(2)}rem`);
+      for (let i = 0; i < ambientOrbs.length; i++) {
+        const orb = ambientOrbs[i];
+        const body = i === 0 ? selected : AMBIENT_TRACK[i];
+        if (!body) continue;
+        paintOrb(orb, body.color, i === 0 ? 0.44 : 0.26);
+        const bx = typeof body.x === "number" ? body.x : cx;
+        const by = typeof body.y === "number" ? body.y : cy;
+        orb.style.setProperty("--orb-x", `${(ambOffsetX + bx).toFixed(1)}px`);
+        orb.style.setProperty("--orb-y", `${(ambOffsetY + by).toFixed(1)}px`);
+        if (orb.style.opacity !== "1") orb.style.opacity = "1";
+      }
     };
 
     const resize = () => {
@@ -964,6 +1172,7 @@ const { class: className } = Astro.props;
       }));
 
       resizePreview();
+      measureAmbient();
     };
 
     const layout = (time) => {
@@ -1121,120 +1330,351 @@ const { class: className } = Astro.props;
       ctx.fillRect(x - 1, y - 1, 2, 2);
     };
 
-    // 360° preview of the selected body: a lit sphere with a rotating surface.
-    const drawPreview = () => {
-      if (!previewCtx || !PW || !PH) return;
+    // Bilinear sample from an equirectangular map. Writes into sampleR/G/B/A.
+    const sampleTex = (tex, u, v) => {
+      const w = tex.width;
+      const h = tex.height;
+      const d = tex.data;
+      const x = (((u % 1) + 1) % 1) * w - 0.5;
+      const y = Math.max(0, Math.min(0.9999, v)) * h - 0.5;
+      const x0 = Math.floor(x);
+      const y0 = Math.floor(y);
+      const fx = x - x0;
+      const fy = y - y0;
+      const xa = ((x0 % w) + w) % w;
+      const xb = (xa + 1) % w;
+      const ya = Math.max(0, Math.min(h - 1, y0));
+      const yb = Math.max(0, Math.min(h - 1, y0 + 1));
+      const i00 = (ya * w + xa) * 4;
+      const i10 = (ya * w + xb) * 4;
+      const i01 = (yb * w + xa) * 4;
+      const i11 = (yb * w + xb) * 4;
+      const w00 = (1 - fx) * (1 - fy);
+      const w10 = fx * (1 - fy);
+      const w01 = (1 - fx) * fy;
+      const w11 = fx * fy;
+      sampleR = d[i00] * w00 + d[i10] * w10 + d[i01] * w01 + d[i11] * w11;
+      sampleG = d[i00 + 1] * w00 + d[i10 + 1] * w10 + d[i01 + 1] * w01 + d[i11 + 1] * w11;
+      sampleB = d[i00 + 2] * w00 + d[i10 + 2] * w10 + d[i01 + 2] * w01 + d[i11 + 2] * w11;
+    };
+
+    const clampPitch = () => {
+      if (view.pitch > PITCH_LIMIT) view.pitch = PITCH_LIMIT;
+      if (view.pitch < -PITCH_LIMIT) view.pitch = -PITCH_LIMIT;
+    };
+
+    // Slow auto spin while the widget runs, plus drag inertia after release.
+    const spinPreview = (dt) => {
+      if (view.drag) return true;
+      const decay = Math.exp(-dt * 3.2);
+      view.vyaw *= decay;
+      view.vpitch *= decay;
+      view.yaw += view.vyaw * dt;
+      view.pitch += view.vpitch * dt;
+      if (running() && !reduceMotion.matches) view.yaw += dt * 0.16;
+      clampPitch();
+      return running() || Math.abs(view.vyaw) > 0.02 || Math.abs(view.vpitch) > 0.02;
+    };
+
+    // Keeps drag inertia going when the orbit animation is paused.
+    const kickPreview = () => {
+      if (running() || previewRaf) {
+        drawPreview(true);
+        return;
+      }
+      let lastT = performance.now();
+      const loop = (now) => {
+        previewRaf = null;
+        if (running()) {
+          drawPreview(true);
+          return;
+        }
+        const dt = Math.min((now - lastT) / 1000, 0.05);
+        lastT = now;
+        cloudShift = (cloudShift + dt * 0.004) % 1;
+        const active = spinPreview(dt);
+        drawPreview(true);
+        if (active) previewRaf = requestAnimationFrame(loop);
+      };
+      previewRaf = requestAnimationFrame(loop);
+    };
+
+    // 360° preview: renders the real surface map on a lit, draggable sphere.
+    const drawPreview = (force = false) => {
+      if (!previewCtx || !PW || !PH || !previewCanvas) return;
+      const now = performance.now();
+      if (!force && now - view.drawT < 36) return;
+      view.drawT = now;
+
       const c = previewCtx;
       const body = selected;
+      const look = PREVIEW_LOOK[body.id] || {};
       const color = body.color;
       const R = Math.min(PH * 0.34, PW * 0.4);
       const px = PW * 0.5;
       const py = PH * 0.5;
       const isSun = body.id === "sun";
+      const isBelt = body.special === "belt";
+      const isSaturn = body.id === "saturn";
+
       c.clearRect(0, 0, PW, PH);
 
       const pulse = isSun ? 0.86 + 0.14 * Math.sin(t * 1.7) : 1;
-      const halo = c.createRadialGradient(px, py, R * 0.35, px, py, R * 2.6);
-      halo.addColorStop(0, withAlpha(color, (isSun ? 0.38 : 0.26) * pulse));
+      const haloAlpha = look.halo ?? 0.26;
+      const halo = c.createRadialGradient(px, py, R * 0.3, px, py, R * 2.6);
+      halo.addColorStop(0, withAlpha(color, haloAlpha * pulse));
       halo.addColorStop(0.45, withAlpha(color, 0.08 * pulse));
       halo.addColorStop(1, withAlpha(color, 0));
       c.fillStyle = halo;
       c.fillRect(0, 0, PW, PH);
 
-      if (body.id === "saturn") drawPreviewRings(c, px, py, R, "back");
-
-      c.save();
-      c.strokeStyle = "rgba(148,163,184,0.16)";
-      c.lineWidth = 1;
-      c.setLineDash([2, 7]);
-      c.beginPath();
-      c.ellipse(px, py, R * 1.55, R * 0.44, 0, 0, TAU);
-      c.stroke();
-      c.restore();
-
-      c.save();
-      if (body.special === "belt") {
+      if (look.atmo) {
+        const rim = c.createRadialGradient(px, py, R * 0.8, px, py, R * 1.26);
+        rim.addColorStop(0, withAlpha(look.atmo, 0));
+        rim.addColorStop(0.55, withAlpha(look.atmo, look.atmoAlpha ?? 0.22));
+        rim.addColorStop(1, withAlpha(look.atmo, 0));
+        c.fillStyle = rim;
         c.beginPath();
-        for (let i = 0; i <= 48; i++) {
-          const a = (i / 48) * TAU;
-          const wobble = 1 + 0.09 * Math.sin(a * 3 + 0.7) + 0.05 * Math.sin(a * 5 + 2.1);
-          const x = px + Math.cos(a) * R * wobble;
-          const y = py + Math.sin(a) * R * wobble;
-          if (i === 0) c.moveTo(x, y);
-          else c.lineTo(x, y);
-        }
-        c.closePath();
-      } else {
-        c.beginPath();
-        c.arc(px, py, R, 0, TAU);
-      }
-      c.clip();
-
-      if (isSun) {
-        const g = c.createRadialGradient(px - R * 0.22, py - R * 0.24, R * 0.08, px, py, R);
-        g.addColorStop(0, "#fffdf2");
-        g.addColorStop(0.42, "#fde047");
-        g.addColorStop(0.78, "#fb923c");
-        g.addColorStop(1, "#ea580c");
-        c.fillStyle = g;
-      } else {
-        c.fillStyle = body.special === "belt" ? tone(color, -0.08) : color;
-      }
-      c.fillRect(px - R * 1.3, py - R * 1.3, R * 2.6, R * 2.6);
-
-      const bands = PREVIEW_BANDS[body.id];
-      if (bands) {
-        for (const [y, h, col] of bands) {
-          c.fillStyle = col;
-          c.fillRect(px - R, py + y * R, R * 2, h * R);
-        }
-      }
-
-      const spin = isSun ? 0.14 : 0.6;
-      for (const f of buildFeatures(body)) {
-        const ang = f.lon + t * spin;
-        const cosLat = Math.cos(f.lat);
-        const face = Math.cos(ang) * cosLat;
-        if (face <= 0.06) continue;
-        c.fillStyle = f.color;
-        c.beginPath();
-        c.ellipse(
-          px + Math.sin(ang) * cosLat * R,
-          py - Math.sin(f.lat) * R,
-          f.size * R * face,
-          f.size * R * cosLat,
-          0,
-          0,
-          TAU
-        );
+        c.arc(px, py, R * 1.26, 0, TAU);
         c.fill();
       }
 
-      if (!isSun) {
-        const shade = c.createRadialGradient(
-          px - R * 0.36,
-          py - R * 0.4,
-          R * 0.08,
-          px + R * 0.2,
-          py + R * 0.28,
-          R * 1.4
-        );
-        shade.addColorStop(0, "rgba(255,255,255,0.24)");
-        shade.addColorStop(0.34, "rgba(255,255,255,0.03)");
-        shade.addColorStop(0.6, "rgba(0,0,0,0)");
-        shade.addColorStop(1, "rgba(0,0,0,0.72)");
-        c.fillStyle = shade;
-        c.fillRect(px - R * 1.3, py - R * 1.3, R * 2.6, R * 2.6);
+      const mapName = PREVIEW_TEXTURES[body.id];
+      const loaded = mapName ? requestTexture(mapName, () => drawPreview(true)) : null;
+      const surface = loaded || (isBelt ? getRockMap() : fallbackMap(body));
+      const clouds = look.clouds ? requestTexture("earth-clouds", () => drawPreview(true)) : null;
+      const ringTex = look.rings ? requestTexture("saturn-ring", () => drawPreview(true)) : null;
+
+      const PS = Math.min(window.devicePixelRatio || 1, 1.5);
+      const snY = Math.sin(view.yaw);
+      const csY = Math.cos(view.yaw);
+      const snP = Math.sin(view.pitch);
+      const csP = Math.cos(view.pitch);
+      const ringIn = 1.24;
+      const ringOut = 2.27;
+      const ringDepth = csY * snP;
+      const showRing = isSaturn && !!ringTex && Math.abs(ringDepth) > 0.09;
+      const halfW = isSaturn ? R * ringOut * 1.04 + 2 : R * 1.12;
+      const halfH = isSaturn ? Math.max(R * 1.12, R * ringOut * Math.abs(snP) * 1.04 + 2) : R * 1.12;
+      const boxW = Math.max(4, Math.ceil(halfW * 2 * PS));
+      const boxH = Math.max(4, Math.ceil(halfH * 2 * PS));
+
+      if (!prevBuf.canvas) {
+        prevBuf.canvas = document.createElement("canvas");
+        prevBuf.ctx = prevBuf.canvas.getContext("2d");
       }
-      c.restore();
+      if (prevBuf.w !== boxW || prevBuf.h !== boxH) {
+        prevBuf.w = boxW;
+        prevBuf.h = boxH;
+        prevBuf.canvas.width = boxW;
+        prevBuf.canvas.height = boxH;
+        prevBuf.image = prevBuf.ctx.createImageData(boxW, boxH);
+      }
+      const out = prevBuf.image.data;
+      const Lx = -0.5;
+      const Ly = 0.58;
+      const Lz = 0.64;
+      const isGas =
+        body.id === "jupiter" ||
+        body.id === "saturn" ||
+        body.id === "uranus" ||
+        body.id === "neptune" ||
+        body.id === "venus" ||
+        body.id === "titan";
+      const ambientLight = isGas ? 0.055 : 0.04;
+      const ringData = ringTex ? ringTex.data : null;
+      const ringW = ringTex ? ringTex.width : 0;
+      const ringRow = ringTex ? (ringTex.height >> 1) * ringW : 0;
+      let o = 0;
 
-      c.beginPath();
-      c.arc(px, py, R, 0, TAU);
-      c.strokeStyle = withAlpha(color, isSun ? 0.6 : 0.42);
-      c.lineWidth = 1.4;
-      c.stroke();
+      for (let j = 0; j < boxH; j++) {
+        const vy = -(((j + 0.5) / PS - halfH) / R);
+        for (let i = 0; i < boxW; i++, o += 4) {
+          const sx = ((i + 0.5) / PS - halfW) / R;
+          let resR = 0;
+          let resG = 0;
+          let resB = 0;
+          let resA = 0;
+          let covered = false;
+          let nx = sx;
+          let ny = vy;
+          let nz = 0;
+          let inside = false;
 
-      if (body.id === "saturn") drawPreviewRings(c, px, py, R, "front");
+          if (isBelt) {
+            const ang = Math.atan2(vy, sx);
+            const lump =
+              0.94 *
+              (1 +
+                0.1 * Math.sin(3 * ang + 0.7 + view.yaw) +
+                0.055 * Math.sin(5 * ang + 2.1 - view.yaw * 0.6));
+            const bx = sx / lump;
+            const by = vy / lump;
+            const rr = bx * bx + by * by;
+            if (rr <= 1) {
+              nx = bx;
+              ny = by;
+              nz = Math.sqrt(1 - rr);
+              inside = true;
+            }
+          } else {
+            const r2 = sx * sx + vy * vy;
+            if (r2 <= 1) {
+              nz = Math.sqrt(1 - r2);
+              inside = true;
+            }
+          }
+
+          if (inside) {
+            const x1 = nx * csY - nz * snY;
+            const z1 = nx * snY + nz * csY;
+            const ox = x1;
+            const oy = ny * csP + z1 * snP;
+            const oz = -ny * snP + z1 * csP;
+            const lat = Math.asin(Math.max(-1, Math.min(1, oy)));
+            const v = 0.5 - lat / Math.PI;
+            const u = Math.atan2(ox, oz) / TAU + 0.5;
+            sampleTex(surface, u, v);
+            let cr = sampleR;
+            let cg = sampleG;
+            let cb = sampleB;
+            if (clouds) {
+              const cu = (((u + cloudShift) % 1) + 1) % 1;
+              sampleTex(clouds, cu, v);
+              const cov = Math.max(0, Math.min(1, (sampleR / 255 - 0.1) / 0.82)) * 0.92;
+              if (cov > 0) {
+                cr += (248 - cr) * cov;
+                cg += (250 - cg) * cov;
+                cb += (255 - cb) * cov;
+              }
+            }
+            let shade;
+            if (isSun) {
+              shade = (0.8 + 0.36 * Math.pow(nz, 0.55)) * (0.97 + 0.03 * Math.sin(t * 2.2));
+            } else {
+              const diff = nx * Lx + ny * Ly + nz * Lz;
+              const lit = Math.max(0, Math.min(1, (diff + 0.08) / 1.08));
+              shade = ambientLight + (1 - ambientLight) * Math.pow(lit, isGas ? 0.72 : 0.9);
+            }
+            resR = cr * shade;
+            resG = cg * shade;
+            resB = cb * shade;
+            resA = 255;
+            covered = true;
+          }
+
+          if (showRing) {
+            const ox0 = sx * csY;
+            const oy0 = vy * csP + sx * snY * snP;
+            const oz0 = -vy * snP + sx * snY * csP;
+            const tRay = oy0 / ringDepth;
+            const rx = ox0 + tRay * snY;
+            const rz = oz0 - tRay * csY * csP;
+            const rho = Math.sqrt(rx * rx + rz * rz);
+            if (rho >= ringIn && rho <= ringOut) {
+              const ru = (rho - ringIn) / (ringOut - ringIn);
+              const xr = Math.min(ringW - 1, Math.max(0, Math.round(ru * (ringW - 1))));
+              const ri = (ringRow + xr) * 4;
+              const ra = ringData[ri + 3] / 255;
+              if (ra > 0.02) {
+                const zView = -rx * snY + rz * csP * csY;
+                const inFront = !covered || zView > nz;
+                if (inFront) {
+                  const rr2 = Math.min(255, ringData[ri] * 1.55 + 42);
+                  const rg2 = Math.min(255, ringData[ri + 1] * 1.55 + 38);
+                  const rb2 = Math.min(255, ringData[ri + 2] * 1.55 + 30);
+                  const ra2 = Math.min(0.92, ra * 1.15);
+                  if (covered) {
+                    resR = resR * (1 - ra2) + rr2 * ra2;
+                    resG = resG * (1 - ra2) + rg2 * ra2;
+                    resB = resB * (1 - ra2) + rb2 * ra2;
+                    resA = 255;
+                  } else {
+                    resR = rr2;
+                    resG = rg2;
+                    resB = rb2;
+                    resA = ra2 * 255;
+                  }
+                }
+              }
+            }
+          }
+
+          out[o] = resR;
+          out[o + 1] = resG;
+          out[o + 2] = resB;
+          out[o + 3] = resA;
+        }
+      }
+
+      prevBuf.ctx.putImageData(prevBuf.image, 0, 0);
+      c.drawImage(prevBuf.canvas, 0, 0, boxW, boxH, px - halfW, py - halfH, halfW * 2, halfH * 2);
+    };
+
+    // Drag (mouse, pen or touch) and arrow keys rotate the 360° preview.
+    if (previewCanvas) {
+      previewCanvas.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        view.drag = true;
+        view.px = event.clientX;
+        view.py = event.clientY;
+        view.vyaw = 0;
+        view.vpitch = 0;
+        view.moveT = performance.now();
+        previewCanvas.setPointerCapture?.(event.pointerId);
+        previewBox?.classList.add("is-dragging");
+        previewBox?.classList.add("is-touched");
+        event.preventDefault();
+      });
+      previewCanvas.addEventListener("pointermove", (event) => {
+        if (!view.drag) return;
+        const nowT = performance.now();
+        const dx = event.clientX - view.px;
+        const dy = event.clientY - view.py;
+        const dtm = Math.max(1, nowT - view.moveT) / 1000;
+        view.px = event.clientX;
+        view.py = event.clientY;
+        view.moveT = nowT;
+        const dyaw = dx * DRAG_SPEED;
+        const dpitch = dy * DRAG_SPEED;
+        view.yaw += dyaw;
+        view.pitch += dpitch;
+        clampPitch();
+        view.vyaw = Math.max(-6, Math.min(6, dyaw / dtm));
+        view.vpitch = Math.max(-6, Math.min(6, dpitch / dtm));
+        drawPreview(true);
+      });
+      const release = () => {
+        if (!view.drag) return;
+        view.drag = false;
+        previewBox?.classList.remove("is-dragging");
+        if (Math.abs(view.vyaw) > 0.6 || Math.abs(view.vpitch) > 0.6) kickPreview();
+        else {
+          view.vyaw = 0;
+          view.vpitch = 0;
+          if (!running()) drawPreview(true);
+        }
+      };
+      previewCanvas.addEventListener("pointerup", release);
+      previewCanvas.addEventListener("pointercancel", release);
+      previewCanvas.addEventListener("lostpointercapture", release);
+      previewCanvas.addEventListener("keydown", (event) => {
+        const jump = 0.22;
+        if (event.key === "ArrowLeft") view.yaw -= jump;
+        else if (event.key === "ArrowRight") view.yaw += jump;
+        else if (event.key === "ArrowUp") view.pitch -= jump;
+        else if (event.key === "ArrowDown") view.pitch += jump;
+        else return;
+        event.preventDefault();
+        clampPitch();
+        drawPreview(true);
+      });
+    }
+
+    const advancePreview = (dt) => {
+      if (!previewCtx) return;
+      cloudShift = (cloudShift + dt * 0.004) % 1;
+      spinPreview(dt);
     };
 
     const draw = () => {
@@ -1376,6 +1816,7 @@ const { class: className } = Astro.props;
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
       t += dt;
+      advancePreview(dt);
       draw();
       raf = requestAnimationFrame(frame);
     }
@@ -1415,7 +1856,19 @@ const { class: className } = Astro.props;
       const index = ORDER.indexOf(body);
       if (countEl) countEl.textContent = `${String(index + 1).padStart(2, "0")} / ${ORDER.length}`;
       if (previewNameEl) previewNameEl.textContent = body.name;
+      view.yaw = 0;
+      view.pitch = PREVIEW_LOOK[body.id]?.pitch ?? 0.12;
+      view.vyaw = 0;
+      view.vpitch = 0;
+      view.drag = false;
+      cloudShift = 0;
+      previewBox?.classList.remove("is-dragging");
+      const mapName = PREVIEW_TEXTURES[body.id];
+      if (mapName) requestTexture(mapName, () => drawPreview(false));
+      if (PREVIEW_LOOK[body.id]?.clouds) requestTexture("earth-clouds", () => drawPreview(false));
+      if (PREVIEW_LOOK[body.id]?.rings) requestTexture("saturn-ring", () => drawPreview(false));
       updateAmbient(true);
+      drawPreview(true);
       if (!silent) hideHint();
       if (!running()) draw();
     }

@@ -101,7 +101,11 @@ const marqueeItems = [
     <div class="hero-visual reveal relative min-w-0" data-hero-visual style="transition-delay: 120ms">
       <div class="hero-ambient" data-solar-ambient aria-hidden="true">
         <span class="hero-ambient-base"></span>
-        <span class="hero-ambient-core"></span>
+        <span class="hero-ambient-orb" data-amb-orb="main"></span>
+        <span class="hero-ambient-orb" data-amb-orb></span>
+        <span class="hero-ambient-orb" data-amb-orb></span>
+        <span class="hero-ambient-orb" data-amb-orb></span>
+        <span class="hero-ambient-orb" data-amb-orb></span>
       </div>
 
       <div
@@ -493,20 +497,22 @@ const marqueeItems = [
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 3.5rem;
+    isolation: isolate;
   }
 
+  /* Soft lights that sit behind the hero content and follow the planets as they
+     orbit. The Solar System script moves and colours them every frame. */
   .hero-ambient {
     position: absolute;
     inset: -1.5rem;
-    z-index: 0;
+    z-index: -1;
     overflow: hidden;
     border-radius: 2.75rem;
     pointer-events: none;
-    filter: blur(42px);
   }
 
   .hero-ambient-base,
-  .hero-ambient-core {
+  .hero-ambient-orb {
     position: absolute;
     display: block;
     border-radius: 9999px;
@@ -514,21 +520,25 @@ const marqueeItems = [
 
   .hero-ambient-base {
     inset: 0;
-    background: linear-gradient(135deg, rgb(94 234 212 / 0.22), transparent 52%, rgb(124 58 237 / 0.24));
+    background: linear-gradient(135deg, rgb(94 234 212 / 0.12), transparent 52%, rgb(124 58 237 / 0.14));
   }
 
-  .hero-ambient-core {
-    left: 50%;
-    top: 42%;
-    width: 64%;
-    aspect-ratio: 1;
-    background-color: var(--amb-color, #fbbf24);
-    opacity: 0.4;
-    transform: translate(calc(-50% + var(--amb-x, 0px)), calc(-50% + var(--amb-y, 0px)));
+  .hero-ambient-orb {
+    left: 0;
+    top: 0;
+    width: var(--orb-size, 15rem);
+    height: var(--orb-size, 15rem);
+    opacity: 0;
+    background: radial-gradient(circle, rgb(251 191 36 / 0.4) 0%, transparent 70%);
+    transform: translate3d(calc(var(--orb-x, 0px) - 50%), calc(var(--orb-y, 0px) - 50%), 0);
     transition:
-      transform 0.6s linear,
-      background-color 0.7s ease,
-      opacity 0.5s ease;
+      opacity 0.8s ease,
+      background 0.6s ease;
+    will-change: transform;
+  }
+
+  .hero-ambient-orb[data-amb-orb="main"] {
+    --orb-size: 20rem;
   }
 
   @media (max-width: 1023px) {
@@ -538,6 +548,24 @@ const marqueeItems = [
   }
 
   @media (min-width: 1024px) {
+    .hero {
+      overflow-x: clip;
+    }
+
+    .hero-ambient {
+      inset: -7rem -5.5rem;
+      overflow: visible;
+      border-radius: 0;
+    }
+
+    .hero-ambient-orb {
+      --orb-size: 22rem;
+    }
+
+    .hero-ambient-orb[data-amb-orb="main"] {
+      --orb-size: 29rem;
+    }
+
     .hero {
       grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
       grid-template-rows: auto 1fr;
@@ -592,7 +620,7 @@ const marqueeItems = [
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-ambient-core {
+    .hero-ambient-orb {
       transition: none;
     }
   }
