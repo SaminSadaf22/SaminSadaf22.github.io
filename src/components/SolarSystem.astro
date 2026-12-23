@@ -288,7 +288,7 @@ const { class: className } = Astro.props;
   .solar-preview {
     position: relative;
     margin-top: 0.75rem;
-    height: 10.5rem;
+    height: 12rem;
     overflow: hidden;
     border: 1px solid rgb(255 255 255 / 0.06);
     border-radius: 1rem;
@@ -380,7 +380,7 @@ const { class: className } = Astro.props;
 
   @media (max-width: 640px) {
     .solar-preview {
-      height: 9rem;
+      height: 10rem;
     }
   }
 
@@ -711,22 +711,6 @@ const { class: className } = Astro.props;
     if (planet.id === "mars") ORDER.push(BELT);
   }
 
-  const BODY_BY_ID = { sun: SUN };
-  for (const planet of PLANETS) {
-    BODY_BY_ID[planet.id] = planet;
-    for (const moon of planet.moons) BODY_BY_ID[moon.id] = moon;
-  }
-
-  // Orb 0 follows the selected body. The other orbs follow these bodies so the
-  // page background light moves as the planets orbit.
-  const AMBIENT_TRACK = [
-    null,
-    BODY_BY_ID.earth,
-    BODY_BY_ID.jupiter,
-    BODY_BY_ID.saturn,
-    BODY_BY_ID.sun,
-  ];
-
   const BELT_PALETTE = ["rgb(160,170,186)", "rgb(190,176,152)", "rgb(132,142,160)", "rgb(214,200,176)"];
 
   const tone = (hex, amount) => {
@@ -952,7 +936,6 @@ const { class: className } = Astro.props;
     const previewNameEl = root.querySelector("[data-preview-name]");
     const ambientEl =
       root.closest("[data-hero-visual]")?.querySelector("[data-solar-ambient]") ?? null;
-    const ambientOrbs = ambientEl ? [...ambientEl.querySelectorAll("[data-amb-orb]")] : [];
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -981,11 +964,9 @@ const { class: className } = Astro.props;
     let PW = 0;
     let PH = 0;
     let ambLast = 0;
-    let ambOffsetX = 0;
-    let ambOffsetY = 0;
-    let ambMeasured = false;
     let cloudShift = 0;
     let previewRaf = null;
+    let previewFrame = null;
     let sampleR = 0;
     let sampleG = 0;
     let sampleB = 0;
@@ -1026,44 +1007,18 @@ const { class: className } = Astro.props;
       view.drawT = 0;
     };
 
-    // Maps the orbit canvas onto the ambient layer that sits behind the hero.
-    const measureAmbient = () => {
-      if (!ambientEl || !W) return;
-      const ambRect = ambientEl.getBoundingClientRect();
-      const canRect = canvas.getBoundingClientRect();
-      if (ambRect.width < 1 || ambRect.height < 1) return;
-      ambOffsetX = canRect.left - ambRect.left;
-      ambOffsetY = canRect.top - ambRect.top;
-      ambMeasured = true;
-    };
-
-    const paintOrb = (orb, color, alpha) => {
-      if (orb.dataset.color === color) return;
-      orb.dataset.color = color;
-      orb.style.background = `radial-gradient(circle, ${withAlpha(color, alpha)} 0%, ${withAlpha(
-        color,
-        alpha * 0.42
-      )} 36%, ${withAlpha(color, 0)} 70%)`;
-    };
-
-    // Moves the glow lights behind the card and page with the moving bodies.
+    // Moves the soft glow behind the card with the selected body.
     const updateAmbient = (force = false) => {
-      if (!ambientEl || !ambientOrbs.length) return;
+      if (!ambientEl) return;
       const now = performance.now();
-      if (!force && now - ambLast < 34) return;
-      if (!ambMeasured) measureAmbient();
+      if (!force && now - ambLast < 110) return;
       ambLast = now;
-      for (let i = 0; i < ambientOrbs.length; i++) {
-        const orb = ambientOrbs[i];
-        const body = i === 0 ? selected : AMBIENT_TRACK[i];
-        if (!body) continue;
-        paintOrb(orb, body.color, i === 0 ? 0.44 : 0.26);
-        const bx = typeof body.x === "number" ? body.x : cx;
-        const by = typeof body.y === "number" ? body.y : cy;
-        orb.style.setProperty("--orb-x", `${(ambOffsetX + bx).toFixed(1)}px`);
-        orb.style.setProperty("--orb-y", `${(ambOffsetY + by).toFixed(1)}px`);
-        if (orb.style.opacity !== "1") orb.style.opacity = "1";
-      }
+      const reach = maxOrbit || 1;
+      const nx = Math.max(-1, Math.min(1, ((selected.x ?? cx) - cx) / reach));
+      const ny = Math.max(-1, Math.min(1, ((selected.y ?? cy) - cy) / (reach * FLAT)));
+      ambientEl.style.setProperty("--amb-color", selected.color);
+      ambientEl.style.setProperty("--amb-x", `${(nx * 7).toFixed(2)}rem`);
+      ambientEl.style.setProperty("--amb-y", `${(ny * 5).toFixed(2)}rem`);
     };
 
     const resize = () => {
@@ -1172,7 +1127,6 @@ const { class: className } = Astro.props;
       }));
 
       resizePreview();
-      measureAmbient();
     };
 
     const layout = (time) => {
@@ -1359,8 +1313,10 @@ const { class: className } = Astro.props;
     };
 
     const clampPitch = () => {
-      if (view.pitch > PITCH_LIMIT) view.pitch = PITCH_LIMIT;
-      if (view.pitch < -PITCH_LIMIT) view.pitch = -PITCH_LIMIT;
+      // Saturn tilts less so its rings always fit inside the preview box.
+      const limit = selected?.id === "saturn" ? 0.56 : PITCH_LIMIT;
+      if (view.pitch > limit) view.pitch = limit;
+      if (view.pitch < -limit) view.pitch = -limit;
     };
 
     // Slow auto spin while the widget runs, plus drag inertia after release.
@@ -1399,18 +1355,28 @@ const { class: className } = Astro.props;
       previewRaf = requestAnimationFrame(loop);
     };
 
+    // Coalesces preview redraws to one per animation frame (fast drags stay smooth).
+    const queuePreview = () => {
+      if (previewFrame) return;
+      previewFrame = requestAnimationFrame(() => {
+        previewFrame = null;
+        drawPreview(true);
+      });
+    };
+
     // 360° preview: renders the real surface map on a lit, draggable sphere.
     const drawPreview = (force = false) => {
       if (!previewCtx || !PW || !PH || !previewCanvas) return;
       const now = performance.now();
-      if (!force && now - view.drawT < 36) return;
+      const spinning = Math.abs(view.vyaw) + Math.abs(view.vpitch) > 0.12;
+      if (!force && now - view.drawT < (spinning ? 20 : 55)) return;
       view.drawT = now;
 
       const c = previewCtx;
       const body = selected;
       const look = PREVIEW_LOOK[body.id] || {};
       const color = body.color;
-      const R = Math.min(PH * 0.34, PW * 0.4);
+      const R = Math.min(PH * 0.4, PW * 0.42);
       const px = PW * 0.5;
       const py = PH * 0.5;
       const isSun = body.id === "sun";
@@ -1440,12 +1406,13 @@ const { class: className } = Astro.props;
       }
 
       const mapName = PREVIEW_TEXTURES[body.id];
-      const loaded = mapName ? requestTexture(mapName, () => drawPreview(true)) : null;
+      const loaded = mapName ? requestTexture(mapName, queuePreview) : null;
       const surface = loaded || (isBelt ? getRockMap() : fallbackMap(body));
-      const clouds = look.clouds ? requestTexture("earth-clouds", () => drawPreview(true)) : null;
-      const ringTex = look.rings ? requestTexture("saturn-ring", () => drawPreview(true)) : null;
+      const clouds = look.clouds ? requestTexture("earth-clouds", queuePreview) : null;
+      const ringTex = look.rings ? requestTexture("saturn-ring", queuePreview) : null;
 
-      const PS = Math.min(window.devicePixelRatio || 1, 1.5);
+      // Full device resolution on sharp screens; 1.5x supersampling on 1x screens.
+      const PS = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2);
       const snY = Math.sin(view.yaw);
       const csY = Math.cos(view.yaw);
       const snP = Math.sin(view.pitch);
@@ -1642,7 +1609,7 @@ const { class: className } = Astro.props;
         clampPitch();
         view.vyaw = Math.max(-6, Math.min(6, dyaw / dtm));
         view.vpitch = Math.max(-6, Math.min(6, dpitch / dtm));
-        drawPreview(true);
+        queuePreview();
       });
       const release = () => {
         if (!view.drag) return;
@@ -1652,7 +1619,7 @@ const { class: className } = Astro.props;
         else {
           view.vyaw = 0;
           view.vpitch = 0;
-          if (!running()) drawPreview(true);
+          if (!running()) queuePreview();
         }
       };
       previewCanvas.addEventListener("pointerup", release);
@@ -1667,7 +1634,7 @@ const { class: className } = Astro.props;
         else return;
         event.preventDefault();
         clampPitch();
-        drawPreview(true);
+        queuePreview();
       });
     }
 
@@ -1864,9 +1831,9 @@ const { class: className } = Astro.props;
       cloudShift = 0;
       previewBox?.classList.remove("is-dragging");
       const mapName = PREVIEW_TEXTURES[body.id];
-      if (mapName) requestTexture(mapName, () => drawPreview(false));
-      if (PREVIEW_LOOK[body.id]?.clouds) requestTexture("earth-clouds", () => drawPreview(false));
-      if (PREVIEW_LOOK[body.id]?.rings) requestTexture("saturn-ring", () => drawPreview(false));
+      if (mapName) requestTexture(mapName, queuePreview);
+      if (PREVIEW_LOOK[body.id]?.clouds) requestTexture("earth-clouds", queuePreview);
+      if (PREVIEW_LOOK[body.id]?.rings) requestTexture("saturn-ring", queuePreview);
       updateAmbient(true);
       drawPreview(true);
       if (!silent) hideHint();
@@ -1988,10 +1955,25 @@ const { class: className } = Astro.props;
     resizeObserver.observe(canvas);
     if (previewCanvas) resizeObserver.observe(previewCanvas);
 
+    // Load the preview maps in the background so selecting a body is instant.
+    const prefetchMaps = () => {
+      const names = [
+        ...new Set([...Object.values(PREVIEW_TEXTURES), "earth-clouds", "saturn-ring"]),
+      ];
+      let i = 0;
+      const next = () => {
+        if (i >= names.length) return;
+        requestTexture(names[i++], () => {});
+        setTimeout(next, 110);
+      };
+      next();
+    };
+
     resize();
     select(SUN, true);
     applyToggle();
     sync();
+    setTimeout(prefetchMaps, 500);
   };
 
   document.querySelectorAll("[data-solar]").forEach(initSolar);
