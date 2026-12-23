@@ -27,16 +27,12 @@ const marqueeItems = [
   "EfficientNet-B0",
   "Deep learning",
 ];
-
 ---
 
 <MainLayout>
   <!-- Hero -->
-  <section
-    id="top"
-    class="relative grid grid-cols-1 scroll-mt-28 items-center gap-14 pb-16 pt-14 sm:pt-20 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-10 lg:pt-24 xl:gap-12"
-  >
-    <div class="reveal min-w-0">
+  <section id="top" class="hero relative scroll-mt-28 pb-16 pt-14 sm:pt-20 lg:pt-24">
+    <div class="hero-copy reveal min-w-0">
       <div
         class="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 backdrop-blur"
       >
@@ -101,18 +97,23 @@ const marqueeItems = [
       </div>
     </div>
 
-    <!-- Hero visual + terminal -->
-    <div class="reveal relative min-w-0" style="transition-delay: 120ms">
-      <div
-        class="absolute -inset-5 rounded-[2.5rem] bg-linear-to-br from-mint/20 via-transparent to-violet/20 blur-3xl"
-        aria-hidden="true"
-      >
+    <!-- Solar System card -->
+    <div class="hero-visual reveal relative min-w-0" data-hero-visual style="transition-delay: 120ms">
+      <div class="hero-ambient" data-solar-ambient aria-hidden="true">
+        <span class="hero-ambient-base"></span>
+        <span class="hero-ambient-core"></span>
       </div>
 
-      <div class="relative space-y-4 rounded-3xl border border-white/10 bg-[#080d17]/85 p-3 shadow-[0_40px_90px_-50px_rgba(0,0,0,1)] backdrop-blur">
+      <div
+        class="relative space-y-4 rounded-3xl border border-white/10 bg-[#080d17]/85 p-3 shadow-[0_40px_90px_-50px_rgba(0,0,0,1)] backdrop-blur"
+      >
         {heroVisual === "aether" ? <AetherDrift /> : <SolarSystem />}
-        <Terminal compact />
       </div>
+    </div>
+
+    <!-- Terminal: below the card on mobile, under the intro on desktop -->
+    <div class="hero-terminal reveal min-w-0" style="transition-delay: 180ms">
+      <Terminal compact />
     </div>
   </section>
 
@@ -484,6 +485,118 @@ const marqueeItems = [
     </div>
   </section>
 </MainLayout>
+
+<style>
+  /* Hero layout: one column on mobile; on desktop the terminal sits under the
+     intro and the Solar System card spans both rows on the right. */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3.5rem;
+  }
+
+  .hero-ambient {
+    position: absolute;
+    inset: -1.5rem;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: 2.75rem;
+    pointer-events: none;
+    filter: blur(42px);
+  }
+
+  .hero-ambient-base,
+  .hero-ambient-core {
+    position: absolute;
+    display: block;
+    border-radius: 9999px;
+  }
+
+  .hero-ambient-base {
+    inset: 0;
+    background: linear-gradient(135deg, rgb(94 234 212 / 0.22), transparent 52%, rgb(124 58 237 / 0.24));
+  }
+
+  .hero-ambient-core {
+    left: 50%;
+    top: 42%;
+    width: 64%;
+    aspect-ratio: 1;
+    background-color: var(--amb-color, #fbbf24);
+    opacity: 0.4;
+    transform: translate(calc(-50% + var(--amb-x, 0px)), calc(-50% + var(--amb-y, 0px)));
+    transition:
+      transform 0.6s linear,
+      background-color 0.7s ease,
+      opacity 0.5s ease;
+  }
+
+  @media (max-width: 1023px) {
+    .hero-terminal {
+      margin-top: -2.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .hero {
+      grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        "copy visual"
+        "terminal visual";
+      column-gap: 2.5rem;
+      row-gap: 1.75rem;
+      align-items: start;
+    }
+
+    .hero-copy {
+      grid-area: copy;
+    }
+
+    .hero-visual {
+      grid-area: visual;
+    }
+
+    .hero-terminal {
+      grid-area: terminal;
+      display: flex;
+      align-self: stretch;
+      min-width: 0;
+    }
+
+    .hero-terminal > :global(section) {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .hero-terminal :global(.terminal-shell) {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      height: auto;
+    }
+
+    .hero-terminal :global([data-cli-output]) {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 7rem;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .hero {
+      column-gap: 3rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-ambient-core {
+      transition: none;
+    }
+  }
+</style>
 
 <script>
   const copyButton = document.getElementById("copy-email");

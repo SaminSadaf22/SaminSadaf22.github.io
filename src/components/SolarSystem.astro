@@ -54,6 +54,12 @@ const { class: className } = Astro.props;
 
     <p class="solar-fact" data-fact></p>
   </div>
+
+  <div class="solar-preview" data-preview aria-hidden="true">
+    <canvas data-preview-canvas></canvas>
+    <p class="solar-preview-tag">360° view</p>
+    <p class="solar-preview-name" data-preview-name>Sun</p>
+  </div>
 </div>
 
 <style>
@@ -272,6 +278,57 @@ const { class: className } = Astro.props;
     color: var(--color-muted);
   }
 
+  .solar-preview {
+    position: relative;
+    margin-top: 0.75rem;
+    height: 10.5rem;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.06);
+    border-radius: 1rem;
+    background:
+      radial-gradient(90% 120% at 50% 0%, rgb(255 255 255 / 0.04), transparent 60%),
+      #050812;
+  }
+
+  .solar-preview canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .solar-preview-tag,
+  .solar-preview-name {
+    position: absolute;
+    left: 0.9rem;
+    margin: 0;
+  }
+
+  .solar-preview-tag {
+    top: 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-faint);
+  }
+
+  .solar-preview-name {
+    bottom: 0.7rem;
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--color-ink);
+  }
+
+  @media (max-width: 640px) {
+    .solar-preview {
+      height: 9rem;
+    }
+  }
+
   @media (max-width: 420px) {
     .solar-count {
       display: none;
@@ -299,7 +356,7 @@ const { class: className } = Astro.props;
 
 <script>
   const TAU = Math.PI * 2;
-  const FLAT = 0.66;
+  const FLAT = 0.72;
   const ORBIT_SECONDS = 30;
 
   const SUN = {
@@ -340,8 +397,8 @@ const { class: className } = Astro.props;
       name: "Mercury",
       kind: "Terrestrial planet · 1st from the Sun",
       color: "#b9b1a7",
-      orbit: 0.22,
-      baseR: 3.3,
+      orbit: 0.185,
+      baseR: 3.0,
       period: 0.2408,
       start: 0.6,
       stats: [
@@ -358,8 +415,8 @@ const { class: className } = Astro.props;
       name: "Venus",
       kind: "Terrestrial planet · 2nd from the Sun",
       color: "#e8c98a",
-      orbit: 0.31,
-      baseR: 4.7,
+      orbit: 0.27,
+      baseR: 4.2,
       period: 0.6152,
       start: 2.3,
       stats: [
@@ -376,8 +433,8 @@ const { class: className } = Astro.props;
       name: "Earth",
       kind: "Terrestrial planet · 3rd from the Sun",
       color: "#4f9df7",
-      orbit: 0.4,
-      baseR: 5.1,
+      orbit: 0.345,
+      baseR: 4.6,
       period: 1,
       start: 4.9,
       stats: [
@@ -393,8 +450,8 @@ const { class: className } = Astro.props;
           name: "Moon",
           kind: "Natural satellite · orbits Earth",
           color: "#cbd5e1",
-          baseDist: 12,
-          baseR: 2.1,
+          distR: 1.95,
+          baseR: 1.7,
           speed: 0.785,
           start: 1.1,
           stats: [
@@ -412,8 +469,8 @@ const { class: className } = Astro.props;
       name: "Mars",
       kind: "Terrestrial planet · 4th from the Sun",
       color: "#e07a5f",
-      orbit: 0.49,
-      baseR: 4.0,
+      orbit: 0.42,
+      baseR: 3.6,
       period: 1.881,
       start: 1.4,
       stats: [
@@ -430,8 +487,8 @@ const { class: className } = Astro.props;
       name: "Jupiter",
       kind: "Gas giant · 5th from the Sun",
       color: "#d9a066",
-      orbit: 0.64,
-      baseR: 11.2,
+      orbit: 0.62,
+      baseR: 8.8,
       period: 11.86,
       start: 3.5,
       stats: [
@@ -447,8 +504,8 @@ const { class: className } = Astro.props;
           name: "Io",
           kind: "Moon of Jupiter · volcanic",
           color: "#f2d16b",
-          baseDist: 18,
-          baseR: 1.8,
+          distR: 1.45,
+          baseR: 1.4,
           speed: 1.745,
           start: 0.4,
           stats: [
@@ -464,8 +521,8 @@ const { class: className } = Astro.props;
           name: "Europa",
           kind: "Moon of Jupiter · icy ocean world",
           color: "#d8cfc4",
-          baseDist: 22,
-          baseR: 1.9,
+          distR: 1.8,
+          baseR: 1.4,
           speed: 1.142,
           start: 2.6,
           stats: [
@@ -481,8 +538,8 @@ const { class: className } = Astro.props;
           name: "Ganymede",
           kind: "Moon of Jupiter · largest moon",
           color: "#a89f91",
-          baseDist: 27,
-          baseR: 2.1,
+          distR: 2.15,
+          baseR: 1.5,
           speed: 0.739,
           start: 4.4,
           stats: [
@@ -498,8 +555,8 @@ const { class: className } = Astro.props;
           name: "Callisto",
           kind: "Moon of Jupiter · cratered",
           color: "#7d7468",
-          baseDist: 32,
-          baseR: 1.9,
+          distR: 2.5,
+          baseR: 1.4,
           speed: 0.483,
           start: 5.8,
           stats: [
@@ -517,8 +574,8 @@ const { class: className } = Astro.props;
       name: "Saturn",
       kind: "Gas giant · 6th from the Sun",
       color: "#e3c48d",
-      orbit: 0.77,
-      baseR: 9.4,
+      orbit: 0.795,
+      baseR: 7.4,
       period: 29.46,
       start: 0.1,
       stats: [
@@ -534,8 +591,8 @@ const { class: className } = Astro.props;
           name: "Titan",
           kind: "Moon of Saturn · thick atmosphere",
           color: "#e0b36a",
-          baseDist: 23,
-          baseR: 2.1,
+          distR: 2.3,
+          baseR: 1.5,
           speed: 0.571,
           start: 3.1,
           stats: [
@@ -553,8 +610,8 @@ const { class: className } = Astro.props;
       name: "Uranus",
       kind: "Ice giant · 7th from the Sun",
       color: "#8fd6e0",
-      orbit: 0.89,
-      baseR: 6.8,
+      orbit: 0.91,
+      baseR: 5.6,
       period: 84.01,
       start: 4.3,
       stats: [
@@ -572,7 +629,7 @@ const { class: className } = Astro.props;
       kind: "Ice giant · 8th from the Sun",
       color: "#5b7ff0",
       orbit: 1.0,
-      baseR: 6.6,
+      baseR: 5.4,
       period: 164.8,
       start: 2.9,
       stats: [
@@ -608,6 +665,103 @@ const { class: className } = Astro.props;
     return `rgb(${channel((n >> 16) & 255)},${channel((n >> 8) & 255)},${channel(n & 255)})`;
   };
 
+  const withAlpha = (hex, alpha) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  };
+
+  const hashString = (text) => {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  };
+
+  const seededRandom = (seed) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let v = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    v = (v + Math.imul(v ^ (v >>> 7), 61 | v)) ^ v;
+    return ((v ^ (v >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Surface bands for the 360° preview, top to bottom in sphere units.
+  const PREVIEW_BANDS = {
+    jupiter: [
+      [-0.64, 0.2, "rgba(124,80,48,0.5)"],
+      [-0.32, 0.18, "rgba(250,232,200,0.32)"],
+      [0.02, 0.24, "rgba(160,100,60,0.4)"],
+      [0.36, 0.18, "rgba(250,232,200,0.26)"],
+      [0.62, 0.2, "rgba(110,70,44,0.44)"],
+    ],
+    saturn: [
+      [-0.56, 0.26, "rgba(196,158,98,0.38)"],
+      [-0.1, 0.24, "rgba(252,240,214,0.36)"],
+      [0.36, 0.26, "rgba(190,150,92,0.32)"],
+    ],
+    uranus: [
+      [-0.4, 0.28, "rgba(214,244,250,0.2)"],
+      [0.2, 0.3, "rgba(70,140,165,0.2)"],
+    ],
+    neptune: [
+      [-0.36, 0.26, "rgba(190,214,255,0.18)"],
+      [0.28, 0.28, "rgba(32,68,160,0.26)"],
+    ],
+    venus: [
+      [-0.46, 0.3, "rgba(255,238,200,0.28)"],
+      [0.18, 0.34, "rgba(180,140,80,0.22)"],
+    ],
+  };
+
+  // Deterministic surface patches so each body always rotates the same way.
+  const buildFeatures = (body) => {
+    if (body.features) return body.features;
+    const rnd = seededRandom(hashString(body.id));
+    const kind = body.id;
+    const gas = kind === "jupiter" || kind === "saturn" || kind === "uranus" || kind === "neptune";
+    const count = kind === "sun" ? 8 : gas ? 4 : 7;
+    const features = [];
+    for (let i = 0; i < count; i++) {
+      const lon = rnd() * TAU;
+      const lat = (rnd() - 0.5) * 2.1;
+      const size = (gas ? 0.08 : 0.14) + rnd() * (gas ? 0.1 : 0.2);
+      const light = rnd() < 0.5;
+      let color;
+      if (kind === "earth") color = light ? "rgba(244,250,255,0.85)" : rnd() < 0.45 ? "#3f8f57" : "#2f6f8f";
+      else if (kind === "mars") color = light ? "rgba(243,198,168,0.85)" : "rgba(156,74,48,0.8)";
+      else if (kind === "sun") color = light ? "rgba(255,247,194,0.8)" : "rgba(249,115,22,0.55)";
+      else if (kind === "belt") color = light ? "rgba(236,226,208,0.7)" : "rgba(96,80,62,0.75)";
+      else color = light ? tone(body.color, gas ? 0.32 : 0.3) : tone(body.color, gas ? -0.32 : -0.34);
+      features.push({ lon, lat, size, color });
+    }
+    if (kind === "jupiter") {
+      features.push({ lon: 1.1, lat: 0.36, size: 0.17, color: "rgba(190,78,52,0.85)" });
+    }
+    body.features = features;
+    return features;
+  };
+
+  const drawPreviewRings = (c, px, py, R, part) => {
+    c.save();
+    c.translate(px, py);
+    c.rotate(-0.36);
+    const start = part === "back" ? Math.PI : 0;
+    const end = part === "back" ? TAU : Math.PI;
+    for (const [rx, ry, width, alpha] of [
+      [R * 1.55, R * 0.48, R * 0.14, 0.42],
+      [R * 1.82, R * 0.56, R * 0.2, 0.58],
+      [R * 2.05, R * 0.63, R * 0.08, 0.34],
+    ]) {
+      c.strokeStyle = `rgba(232,204,152,${alpha})`;
+      c.lineWidth = width;
+      c.beginPath();
+      c.ellipse(0, 0, rx, ry, 0, start, end);
+      c.stroke();
+    }
+    c.restore();
+  };
+
   const initSolar = (root) => {
     const canvas = root.querySelector("[data-canvas]");
     const ctx = canvas?.getContext("2d");
@@ -625,6 +779,11 @@ const { class: className } = Astro.props;
     const countEl = root.querySelector("[data-count]");
     const labels = [...root.querySelectorAll("[data-label]")];
     const values = [...root.querySelectorAll("[data-value]")];
+    const previewCanvas = root.querySelector("[data-preview-canvas]");
+    const previewCtx = previewCanvas?.getContext("2d");
+    const previewNameEl = root.querySelector("[data-preview-name]");
+    const ambientEl =
+      root.closest("[data-hero-visual]")?.querySelector("[data-solar-ambient]") ?? null;
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -650,6 +809,9 @@ const { class: className } = Astro.props;
     let orbitLayer = null;
     let sunGrad = null;
     let sunGlow = null;
+    let PW = 0;
+    let PH = 0;
+    let ambLast = 0;
 
     const running = () => visible && !paused && !document.hidden;
 
@@ -671,6 +833,31 @@ const { class: className } = Astro.props;
       return layer;
     };
 
+    const resizePreview = () => {
+      if (!previewCanvas || !previewCtx) return;
+      const rect = previewCanvas.getBoundingClientRect();
+      PW = Math.max(120, Math.round(rect.width));
+      PH = Math.max(80, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      previewCanvas.width = Math.round(PW * dpr);
+      previewCanvas.height = Math.round(PH * dpr);
+      previewCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    // Moves the soft background light behind the card with the selected body.
+    const updateAmbient = (force = false) => {
+      if (!ambientEl) return;
+      const now = performance.now();
+      if (!force && now - ambLast < 110) return;
+      ambLast = now;
+      const reach = maxOrbit || 1;
+      const nx = Math.max(-1, Math.min(1, ((selected.x ?? cx) - cx) / reach));
+      const ny = Math.max(-1, Math.min(1, ((selected.y ?? cy) - cy) / (reach * FLAT)));
+      ambientEl.style.setProperty("--amb-color", selected.color);
+      ambientEl.style.setProperty("--amb-x", `${(nx * 7).toFixed(2)}rem`);
+      ambientEl.style.setProperty("--amb-y", `${(ny * 5).toFixed(2)}rem`);
+    };
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       W = Math.max(220, Math.round(rect.width));
@@ -682,10 +869,10 @@ const { class: className } = Astro.props;
 
       cx = W / 2;
       cy = H / 2;
-      maxOrbit = Math.min(W * 0.46, (H * 0.42) / FLAT);
-      const rs = Math.max(0.8, maxOrbit / 200);
+      maxOrbit = Math.min(W * 0.46, (H * 0.43) / FLAT);
+      const rs = Math.max(0.5, maxOrbit / 250);
 
-      sunR = maxOrbit * 0.105;
+      sunR = maxOrbit * 0.085;
       SUN.r = sunR;
       SUN.x = cx;
       SUN.y = cy;
@@ -705,8 +892,8 @@ const { class: className } = Astro.props;
         planet.r = planet.baseR * rs;
         planet.shade = makeShade(planet.r);
         for (const moon of planet.moons) {
-          moon.dist = moon.baseDist * rs;
-          moon.r = Math.max(1.4, moon.baseR * rs);
+          moon.dist = moon.distR * planet.r;
+          moon.r = Math.max(1, moon.baseR * rs);
           moon.dark = tone(moon.color, -0.45);
         }
       }
@@ -714,8 +901,8 @@ const { class: className } = Astro.props;
       const marsOrbit = PLANETS[3].orbitR;
       const jupiterOrbit = PLANETS[4].orbitR;
       const gap = jupiterOrbit - marsOrbit;
-      beltInner = marsOrbit + gap * 0.24;
-      beltOuter = jupiterOrbit - gap * 0.14;
+      beltInner = marsOrbit + gap * 0.11;
+      beltOuter = marsOrbit + gap * 0.48;
       const beltCount = Math.round(Math.max(150, Math.min(320, W * 0.62)));
       belt = Array.from({ length: beltCount }, () => {
         const rad = beltInner + Math.random() * (beltOuter - beltInner);
@@ -775,6 +962,8 @@ const { class: className } = Astro.props;
         phase: Math.random() * TAU,
         color: Math.random() < 0.14 ? "#bae6fd" : Math.random() < 0.22 ? "#99f6e4" : "#ffffff",
       }));
+
+      resizePreview();
     };
 
     const layout = (time) => {
@@ -932,6 +1121,122 @@ const { class: className } = Astro.props;
       ctx.fillRect(x - 1, y - 1, 2, 2);
     };
 
+    // 360° preview of the selected body: a lit sphere with a rotating surface.
+    const drawPreview = () => {
+      if (!previewCtx || !PW || !PH) return;
+      const c = previewCtx;
+      const body = selected;
+      const color = body.color;
+      const R = Math.min(PH * 0.34, PW * 0.4);
+      const px = PW * 0.5;
+      const py = PH * 0.5;
+      const isSun = body.id === "sun";
+      c.clearRect(0, 0, PW, PH);
+
+      const pulse = isSun ? 0.86 + 0.14 * Math.sin(t * 1.7) : 1;
+      const halo = c.createRadialGradient(px, py, R * 0.35, px, py, R * 2.6);
+      halo.addColorStop(0, withAlpha(color, (isSun ? 0.38 : 0.26) * pulse));
+      halo.addColorStop(0.45, withAlpha(color, 0.08 * pulse));
+      halo.addColorStop(1, withAlpha(color, 0));
+      c.fillStyle = halo;
+      c.fillRect(0, 0, PW, PH);
+
+      if (body.id === "saturn") drawPreviewRings(c, px, py, R, "back");
+
+      c.save();
+      c.strokeStyle = "rgba(148,163,184,0.16)";
+      c.lineWidth = 1;
+      c.setLineDash([2, 7]);
+      c.beginPath();
+      c.ellipse(px, py, R * 1.55, R * 0.44, 0, 0, TAU);
+      c.stroke();
+      c.restore();
+
+      c.save();
+      if (body.special === "belt") {
+        c.beginPath();
+        for (let i = 0; i <= 48; i++) {
+          const a = (i / 48) * TAU;
+          const wobble = 1 + 0.09 * Math.sin(a * 3 + 0.7) + 0.05 * Math.sin(a * 5 + 2.1);
+          const x = px + Math.cos(a) * R * wobble;
+          const y = py + Math.sin(a) * R * wobble;
+          if (i === 0) c.moveTo(x, y);
+          else c.lineTo(x, y);
+        }
+        c.closePath();
+      } else {
+        c.beginPath();
+        c.arc(px, py, R, 0, TAU);
+      }
+      c.clip();
+
+      if (isSun) {
+        const g = c.createRadialGradient(px - R * 0.22, py - R * 0.24, R * 0.08, px, py, R);
+        g.addColorStop(0, "#fffdf2");
+        g.addColorStop(0.42, "#fde047");
+        g.addColorStop(0.78, "#fb923c");
+        g.addColorStop(1, "#ea580c");
+        c.fillStyle = g;
+      } else {
+        c.fillStyle = body.special === "belt" ? tone(color, -0.08) : color;
+      }
+      c.fillRect(px - R * 1.3, py - R * 1.3, R * 2.6, R * 2.6);
+
+      const bands = PREVIEW_BANDS[body.id];
+      if (bands) {
+        for (const [y, h, col] of bands) {
+          c.fillStyle = col;
+          c.fillRect(px - R, py + y * R, R * 2, h * R);
+        }
+      }
+
+      const spin = isSun ? 0.14 : 0.6;
+      for (const f of buildFeatures(body)) {
+        const ang = f.lon + t * spin;
+        const cosLat = Math.cos(f.lat);
+        const face = Math.cos(ang) * cosLat;
+        if (face <= 0.06) continue;
+        c.fillStyle = f.color;
+        c.beginPath();
+        c.ellipse(
+          px + Math.sin(ang) * cosLat * R,
+          py - Math.sin(f.lat) * R,
+          f.size * R * face,
+          f.size * R * cosLat,
+          0,
+          0,
+          TAU
+        );
+        c.fill();
+      }
+
+      if (!isSun) {
+        const shade = c.createRadialGradient(
+          px - R * 0.36,
+          py - R * 0.4,
+          R * 0.08,
+          px + R * 0.2,
+          py + R * 0.28,
+          R * 1.4
+        );
+        shade.addColorStop(0, "rgba(255,255,255,0.24)");
+        shade.addColorStop(0.34, "rgba(255,255,255,0.03)");
+        shade.addColorStop(0.6, "rgba(0,0,0,0)");
+        shade.addColorStop(1, "rgba(0,0,0,0.72)");
+        c.fillStyle = shade;
+        c.fillRect(px - R * 1.3, py - R * 1.3, R * 2.6, R * 2.6);
+      }
+      c.restore();
+
+      c.beginPath();
+      c.arc(px, py, R, 0, TAU);
+      c.strokeStyle = withAlpha(color, isSun ? 0.6 : 0.42);
+      c.lineWidth = 1.4;
+      c.stroke();
+
+      if (body.id === "saturn") drawPreviewRings(c, px, py, R, "front");
+    };
+
     const draw = () => {
       if (!W || !H) return;
       const dprNow = Math.min(window.devicePixelRatio || 1, 2);
@@ -1045,7 +1350,7 @@ const { class: className } = Astro.props;
       if (selected === BELT || hovered === BELT) snapBelt();
 
       const marker = (body, stroke, width) => {
-        const extra = body === SUN ? 8 : 5;
+        const extra = body === SUN ? 6 : 5;
         const pulse = body === selected ? Math.sin(t * 3) * 1.2 : 0;
         ctx.beginPath();
         ctx.arc(body.x, body.y, body.r + extra + pulse, 0, TAU);
@@ -1061,6 +1366,8 @@ const { class: className } = Astro.props;
       if (selected && selected !== SUN && selected !== hovered) drawLabel(selected);
 
       drawMeteor();
+      drawPreview();
+      updateAmbient();
     };
 
     function frame(now) {
@@ -1107,6 +1414,8 @@ const { class: className } = Astro.props;
       });
       const index = ORDER.indexOf(body);
       if (countEl) countEl.textContent = `${String(index + 1).padStart(2, "0")} / ${ORDER.length}`;
+      if (previewNameEl) previewNameEl.textContent = body.name;
+      updateAmbient(true);
       if (!silent) hideHint();
       if (!running()) draw();
     }
@@ -1224,6 +1533,7 @@ const { class: className } = Astro.props;
       if (!running()) draw();
     });
     resizeObserver.observe(canvas);
+    if (previewCanvas) resizeObserver.observe(previewCanvas);
 
     resize();
     select(SUN, true);
